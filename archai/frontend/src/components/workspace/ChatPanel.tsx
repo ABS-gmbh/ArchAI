@@ -321,7 +321,7 @@ export function ChatPanel({
   return (
     <div className="flex h-full min-h-0 flex-col">
       {notice ? (
-        <p role="note" className="mx-6 mt-4 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100">
+        <p role="note" className="mx-auto mt-4 w-[calc(100%-3rem)] max-w-3xl rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100">
           {notice}
         </p>
       ) : null}
@@ -335,8 +335,10 @@ export function ChatPanel({
         }}
         className="min-h-0 flex-1 overflow-y-auto px-6 py-4"
       >
+        {/* The conversation keeps a reading measure, centred in its column, as a chat app's does. */}
+        <div className="mx-auto w-full max-w-3xl">
         {!messages.length ? (
-          <div>
+          <div className="pt-[12vh]">
             <p className="font-text text-2xl leading-tight first-letter:text-rubric">Ask about this page.</p>
             <p className="mt-2 text-sm text-ink-muted">
               {hasTranscription
@@ -416,13 +418,14 @@ export function ChatPanel({
           </ol>
         )}
         <div ref={endRef} />
+        </div>
       </div>
 
       <p role="status" className="sr-only">
         {announcement}
       </p>
 
-      <div className="px-4 pb-4 pt-2">
+      <div className="mx-auto w-full max-w-3xl px-4 pb-4 pt-2">
         {error ? (
           <p role="alert" className="mb-2 text-sm text-negative">
             {error}
