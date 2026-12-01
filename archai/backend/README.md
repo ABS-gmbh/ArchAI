@@ -72,7 +72,7 @@ error that names the variable. The ones to look at first:
 | Variable | What it does |
 |---|---|
 | `CHAT_AI_API_KEY` | SAIA / Chat AI key for chat, translation and provider embeddings |
-| `GLMOCR_OLLAMA_HOST` | Ollama server running `glm-ocr`, for GLM-OCR and the segmented engine's fallback |
+| `GLMOCR_OLLAMA_HOST` | Ollama server running `glm-ocr`, for GLM-OCR and the segmented engine's fallback; empty switches GLM-OCR off |
 | `ANALYTICS_USERNAME`, `ANALYTICS_PASSWORD` | Analytics login; with either empty the login refuses with 503 |
 | `JWT_SECRET` | Signs analytics tokens; empty, a random secret is made per process and tokens end at restart |
 | `ARCHAI_DB_PATH`, `CHROMA_PERSIST_DIR` | Pipeline database and vector store; by default inside this directory |

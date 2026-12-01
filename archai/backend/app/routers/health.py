@@ -120,7 +120,12 @@ def _check_ollama() -> dict[str, Any]:
     global _ollama_cache
     host = str(settings.glmocr_ollama_host or "").rstrip("/")
     if not host:
-        return {"ok": False, "detail": "No Ollama host is configured (GLMOCR_OLLAMA_HOST)."}
+        # Left out on purpose (glm_ollama_ocr.switched_off): not a fault. Whether
+        # pages can be read at all is what layout_models and line_recognizer say.
+        return {
+            "ok": True,
+            "detail": "GLM-OCR is switched off on this server (GLMOCR_OLLAMA_HOST is empty); pages are read by the segmented engine only.",
+        }
     cached = _ollama_cache if _ollama_cache is not None and _ollama_cache[0] == host else None
     if cached is not None and time.monotonic() - cached[1] < _OLLAMA_CACHE_SECONDS:
         return cached[2]
