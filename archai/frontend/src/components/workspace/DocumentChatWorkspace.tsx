@@ -266,7 +266,6 @@ export function DocumentChatWorkspace({ initialDocumentId }: DocumentChatWorkspa
   // The sidebar is wide where there is room for it (1440px up) unless the
   // reader folded or unfolded it, which this browser remembers.
   const roomForWideSidebar = useMediaQuery("(min-width: 1440px)");
-  const hasTextColumn = useMediaQuery("(min-width: 1280px)");
   const [sidebarChoice, setSidebarChoice] = useStoredChoice("archai_sidebar");
   const sidebarExpanded = sidebarChoice === "wide" || (sidebarChoice !== "narrow" && roomForWideSidebar);
   const runFollowersRef = useRef<Set<AbortController>>(new Set());
@@ -1817,10 +1816,10 @@ export function DocumentChatWorkspace({ initialDocumentId }: DocumentChatWorkspa
   };
 
   const translate = () => {
-    // Below 1280 px the transcription and the conversation are tabs: showing
-    // the Ask tab hides the Translate button, and focus fell to the document
-    // body. Put it on the question box, where the translation is announced.
-    if (!window.matchMedia("(min-width: 1280px)").matches && document.activeElement instanceof HTMLElement) {
+    // On a phone the transcription and the conversation are tabs: showing the
+    // Ask tab hides the Translate button, and focus fell to the document body.
+    // Put it on the question box, where the translation is announced.
+    if (!window.matchMedia("(min-width: 768px)").matches && document.activeElement instanceof HTMLElement) {
       document.activeElement.blur();
     }
     setPane("ask");
@@ -1849,23 +1848,21 @@ export function DocumentChatWorkspace({ initialDocumentId }: DocumentChatWorkspa
     currentLinking.phase === "ready" ? groupMentions(splitMentions(currentLinking.report.mention_results ?? []).names).length : null;
   const tabs: { id: WorkspacePane; label: string; only?: string }[] = [
     { id: "page", label: "Page", only: "md:hidden" },
-    { id: "text", label: "Transcription", only: "xl:hidden" },
+    { id: "text", label: "Transcription", only: "md:hidden" },
     { id: "ask", label: "Ask" },
     { id: "names", label: namesCount === null ? "Names" : `Names ${namesCount}` },
     { id: "run", label: "Steps" },
     { id: "about", label: "Document" },
   ];
-  // From 768px the panes are listed down the sidebar and the page stays open
-  // beside them; the row of tabs above is what a phone has instead. From
-  // 1280px the transcription has its own column and leaves the list.
+  // From 768px the conversation and the other panels are listed down the
+  // sidebar and shown in the middle; the page and its transcription stay open
+  // on the right. The row of tabs above is what a phone has instead.
   const sidebarItems: SidebarItem[] = [
-    { id: "text", label: "Transcription", short: "Text", icon: "text", controls: "pane-text", only: "xl:hidden" },
     { id: "ask", label: "Ask", icon: "ask", controls: "pane-panel" },
     { id: "names", label: "Names", icon: "names", count: namesCount, controls: "pane-panel" },
     { id: "run", label: "Steps", icon: "steps", controls: "pane-panel" },
     { id: "about", label: "Document", icon: "document", controls: "pane-panel" },
   ];
-  const sidebarSelected = hasTextColumn ? panel : pane === "page" ? "text" : pane;
   const PANE_REGION: Record<WorkspacePane, string> = {
     page: "pane-page",
     text: "pane-text",
@@ -1967,7 +1964,7 @@ export function DocumentChatWorkspace({ initialDocumentId }: DocumentChatWorkspa
         expanded={sidebarExpanded}
         onToggle={() => setSidebarChoice(sidebarExpanded ? "narrow" : "wide")}
         items={sidebarItems}
-        selectedId={sidebarSelected}
+        selectedId={panel}
         onSelect={(id) => setPane(id as WorkspacePane)}
         pages={currentDocument?.pages ?? []}
         currentPageIndex={currentPageIndex}
@@ -2034,92 +2031,23 @@ export function DocumentChatWorkspace({ initialDocumentId }: DocumentChatWorkspa
       </div>
 
       <div inert={pendingUpload ? true : undefined} className="flex min-h-0 flex-1 flex-col gap-3 px-2 pb-2 md:flex-row md:pl-3">
-        {/* The page, on a well one step darker than the frame. */}
-        <div id="pane-page" role="group" aria-label="Page" className={`min-h-0 min-w-0 flex-1 ${pane === "page" ? "flex" : "hidden"} flex-col md:flex`}>
-          <div className="relative min-h-0 flex-1">
-            {/* Before the viewer in the DOM, so Tab reaches it before the zoom bar at
-                the bottom of the page, as it is placed; z-10 keeps it painted on top. */}
-            {currentPage && !currentSegmentedPreview ? (
-              <div className="absolute left-4 top-4 z-10">
-                <Button data-find-regions variant="secondary" onClick={() => void findRegions()} disabled={findingRegions || sending}>
-                  {findingRegions ? "Finding regions" : "Find layout regions"}
-                </Button>
-              </div>
-            ) : null}
-            <PageViewer
-              page={currentPage}
-              onNaturalSize={(id, width, height) => {
-                naturalSizeByPageIdRef.current[id] = { width, height };
-              }}
-              zoom={currentZoom}
-              onZoom={updateZoom}
-              regions={currentSegmentationLabels}
-              showRegions={showSegmentationOverlay}
-              onShowRegions={setShowSegmentationOverlay}
-              lines={currentPageId ? pageLinesByPageId[currentPageId] ?? [] : []}
-              pageSize={currentPageId ? pageSizeByPageId[currentPageId] ?? null : null}
-              activeLineId={activeLineId}
-              citedLineIds={citedLineIds}
-              onActiveLine={setActiveLineId}
-              onSelectLine={(id) => {
-                setActiveLineId(id);
-                setScrollToLineId(id);
-                setPane((value) => (value === "page" ? "text" : value));
-              }}
-              onOpenPages={choosePages}
-              onDropFiles={(files) => void openFiles(files)}
-              openError={openError}
-              pageNav={pageNav}
-            />
-            {currentSegmentationError ? (
-              <p role="alert" className="absolute inset-x-4 top-14 rounded-md border border-line bg-sheet px-3 py-2 text-sm text-negative">
-                Layout regions could not be found. {currentSegmentationError}
-              </p>
-            ) : null}
-          </div>
+        {/* On a phone: one region at a time, chosen here. */}
+        <div
+          role="tablist"
+          aria-label="Workspace"
+          onKeyDown={onTabKey}
+          className="flex flex-none gap-5 overflow-x-auto rounded-2xl border border-line bg-sheet px-5 [scrollbar-width:none] md:hidden"
+        >
+          {tabs.map((tab) => tabButton(tab, pane === tab.id, "all"))}
         </div>
 
-        {/* The work: the page's text, and beside it questions, names and steps. */}
+        {/* In the middle: the conversation, or the panel chosen in the sidebar. */}
         <div
-          className={`order-first flex min-h-0 min-w-0 flex-col rounded-2xl border border-line bg-sheet md:order-none md:w-[440px] md:flex-none xl:w-[700px] 2xl:w-[780px] ${
-            pane === "page" ? "flex-none md:flex-none" : "flex-1 md:flex-none"
+          className={`min-h-0 min-w-0 flex-1 flex-col rounded-2xl border border-line bg-sheet md:flex ${
+            pane === "ask" || pane === "names" || pane === "run" || pane === "about" ? "flex" : "hidden"
           }`}
         >
-          <div
-            role="tablist"
-            aria-label="Workspace"
-            onKeyDown={onTabKey}
-            className="flex flex-none gap-5 overflow-x-auto border-b border-line px-6 [scrollbar-width:none] md:hidden"
-          >
-            {tabs.map((tab) => tabButton(tab, pane === tab.id, "all"))}
-          </div>
-          <div className={`min-h-0 flex-1 ${pane === "page" ? "hidden md:flex" : "flex"}`}>
-            <div id="pane-text" className={`min-h-0 min-w-0 flex-1 ${pane === "text" || pane === "page" ? "flex" : "hidden"} flex-col xl:flex`}>
-              <TranscriptionPane
-                pageName={currentPage?.name ?? null}
-                state={currentReadState}
-                lines={currentTextLines}
-                marginLines={currentPageId ? marginLinesByPageId[currentPageId] ?? [] : []}
-                badges={
-                  currentPageId
-                    ? withIndexBadge(badgesByPageId[currentPageId] ?? [], runSnapshotByPageId[currentPageId]?.events)
-                    : []
-                }
-                activeLineId={activeLineId}
-                citedLineIds={citedLineIds}
-                scrollToLineId={scrollToLineId}
-                onActiveLine={setActiveLineId}
-                onRead={readPage}
-                onTranslate={translate}
-                busy={sending}
-              />
-            </div>
-            <div
-              className={`min-h-0 min-w-0 flex-1 flex-col xl:flex xl:w-[340px] xl:flex-none xl:border-l xl:border-line 2xl:w-[360px] ${
-                pane === "ask" || pane === "names" || pane === "run" || pane === "about" ? "flex" : "hidden"
-              }`}
-            >
-              <div id="pane-panel" role="tabpanel" aria-label={tabs.find((tab) => tab.id === panel)?.label} className="min-h-0 flex-1 overflow-y-auto">
+          <div id="pane-panel" role="tabpanel" aria-label={tabs.find((tab) => tab.id === panel)?.label} className="min-h-0 flex-1 overflow-y-auto">
                 {panel === "ask" ? (
                   <ChatPanel
                     messages={currentMessages}
@@ -2169,21 +2097,106 @@ export function DocumentChatWorkspace({ initialDocumentId }: DocumentChatWorkspa
                     }}
                   />
                 ) : null}
-                {panel === "names" ? (
-                  <EntitiesPanel
-                    state={currentLinking}
-                    hasRun={Boolean(currentOcrRunId)}
-                    onRetry={() => currentOcrRunId && loadLinking(currentOcrRunId)}
-                  />
+                {panel !== "ask" ? (
+                  // The other panels keep the conversation's measure, centred in the column.
+                  <div className="mx-auto w-full max-w-3xl">
+                    {panel === "names" ? (
+                      <EntitiesPanel
+                        state={currentLinking}
+                        hasRun={Boolean(currentOcrRunId)}
+                        onRetry={() => currentOcrRunId && loadLinking(currentOcrRunId)}
+                      />
+                    ) : null}
+                    {panel === "about" ? (
+                      <DocumentPanel document={currentDocument} keep={keepStatus} onClose={closeCurrentDocument} />
+                    ) : null}
+                    {panel === "run" ? (
+                      <RunPanel snapshot={currentPageId ? runSnapshotByPageId[currentPageId] ?? null : null} runId={currentOcrRunId || null} />
+                    ) : null}
+                  </div>
                 ) : null}
-                {panel === "about" ? (
-                  <DocumentPanel document={currentDocument} keep={keepStatus} onClose={closeCurrentDocument} />
-                ) : null}
-                {panel === "run" ? (
-                  <RunPanel snapshot={currentPageId ? runSnapshotByPageId[currentPageId] ?? null : null} runId={currentOcrRunId || null} />
-                ) : null}
-              </div>
+          </div>
+        </div>
+
+        {/* On the right: the page, and its transcription underneath it. */}
+        <div
+          className={`min-h-0 min-w-0 flex-col gap-3 md:flex md:w-[360px] md:flex-none lg:w-[440px] xl:w-[520px] 2xl:w-[600px] ${
+            pane === "page" || pane === "text" ? "flex flex-1" : "hidden"
+          }`}
+        >
+          {/* The page, on a well one step darker than the frame. */}
+          <div
+            id="pane-page"
+            role="group"
+            aria-label="Page"
+            className={`min-h-0 min-w-0 flex-col md:flex md:flex-[1.15] ${pane === "page" ? "flex flex-1" : "hidden"}`}
+          >
+            <div className="relative min-h-0 flex-1">
+              {/* Before the viewer in the DOM, so Tab reaches it before the zoom bar at
+                  the bottom of the page, as it is placed; z-10 keeps it painted on top. */}
+              {currentPage && !currentSegmentedPreview ? (
+                <div className="absolute left-4 top-4 z-10">
+                  <Button data-find-regions variant="secondary" onClick={() => void findRegions()} disabled={findingRegions || sending}>
+                    {findingRegions ? "Finding regions" : "Find layout regions"}
+                  </Button>
+                </div>
+              ) : null}
+              <PageViewer
+                page={currentPage}
+                onNaturalSize={(id, width, height) => {
+                  naturalSizeByPageIdRef.current[id] = { width, height };
+                }}
+                zoom={currentZoom}
+                onZoom={updateZoom}
+                regions={currentSegmentationLabels}
+                showRegions={showSegmentationOverlay}
+                onShowRegions={setShowSegmentationOverlay}
+                lines={currentPageId ? pageLinesByPageId[currentPageId] ?? [] : []}
+                pageSize={currentPageId ? pageSizeByPageId[currentPageId] ?? null : null}
+                activeLineId={activeLineId}
+                citedLineIds={citedLineIds}
+                onActiveLine={setActiveLineId}
+                onSelectLine={(id) => {
+                  setActiveLineId(id);
+                  setScrollToLineId(id);
+                  setPane((value) => (value === "page" ? "text" : value));
+                }}
+                onOpenPages={choosePages}
+                onDropFiles={(files) => void openFiles(files)}
+                openError={openError}
+                pageNav={pageNav}
+              />
+              {currentSegmentationError ? (
+                <p role="alert" className="absolute inset-x-4 top-14 rounded-md border border-line bg-sheet px-3 py-2 text-sm text-negative">
+                  Layout regions could not be found. {currentSegmentationError}
+                </p>
+              ) : null}
             </div>
+          </div>
+
+          {/* The page's text, under the page: a line and its place light up together. */}
+          <div
+            id="pane-text"
+            className={`min-h-0 min-w-0 flex-col rounded-2xl border border-line bg-sheet md:flex md:flex-1 ${pane === "text" ? "flex flex-1" : "hidden"}`}
+          >
+            <TranscriptionPane
+              pageName={currentPage?.name ?? null}
+              state={currentReadState}
+              lines={currentTextLines}
+              marginLines={currentPageId ? marginLinesByPageId[currentPageId] ?? [] : []}
+              badges={
+                currentPageId
+                  ? withIndexBadge(badgesByPageId[currentPageId] ?? [], runSnapshotByPageId[currentPageId]?.events)
+                  : []
+              }
+              activeLineId={activeLineId}
+              citedLineIds={citedLineIds}
+              scrollToLineId={scrollToLineId}
+              onActiveLine={setActiveLineId}
+              onRead={readPage}
+              onTranslate={translate}
+              busy={sending}
+            />
           </div>
         </div>
       </div>
