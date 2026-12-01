@@ -17,6 +17,7 @@
   --color-ink-muted: var(--aa-ink-muted);
   --color-brand: var(--aa-brand);
   --color-brand-wash: var(--aa-brand-wash);
+  --color-rubric: var(--aa-rubric);
   --color-positive: var(--aa-positive);
   --color-negative: var(--aa-negative);
   --color-warning: var(--aa-warning);
@@ -72,38 +73,46 @@
 }
 
 /*
- * ArchAI workspace: a tinted frame around the work. The frame (top bar, page
- * rail) sits on --aa-ground, a stone grey; the page image on a well one step
- * darker; the transcription and the panels on a white sheet with a hairline
- * edge and no shadow. One hue, --aa-brand, marks the line and region in
- * focus and the one selected state; everything else in the chrome is grey.
- * Every text tier reaches 4.5:1 on the surface it sits on.
+ * ArchAI workspace: a reading room for manuscripts, with a conversation in it.
+ *
+ * The frame (sidebar, top bar) is parchment, --aa-ground; the page image lies
+ * on a vellum well one step darker; the transcription and the panels are on
+ * an ivory sheet with a hairline edge and no shadow. The text is iron-gall
+ * ink, a brown-black. Two pigments, as on a medieval page:
+ * - lapis, --aa-brand, is the one working hue: the line or region in focus,
+ *   the selected state, a citation. Nothing else in the chrome is coloured.
+ * - rubric red, --aa-rubric, is ornament only: the product's initial and the
+ *   mark beside the item that is open. It never carries a state, so it is
+ *   never confused with --aa-negative, the red of an error.
+ * Every text tier reaches 4.5:1 on the surface it sits on (ink-muted 5.7:1
+ * on the well, the darkest surface).
  */
 :root {
-  --aa-ground: #f6f5f3;
-  --aa-sheet: #ffffff;
-  --aa-well: #edecea;
-  --aa-active: #e9e8e5;
-  --aa-line: #e6e5e2;
-  --aa-rule: #f0efed;
-  --aa-control: #cbcac6;
-  /* The edge of inputs and outlined buttons, their only visible boundary: 3.3:1 on the sheet. */
-  --aa-field: #8e8d89;
-  --aa-ink: #131416;
-  --aa-ink-muted: #5c5d5f;
-  --aa-brand: #1b6c80;
-  --aa-brand-wash: #e3f0f3;
-  --aa-positive: #1e7b4f;
-  --aa-negative: #c4242a;
-  --aa-warning: #92400e;
-  --aa-pill-positive: #dcfae5;
-  --aa-pill-positive-ink: #04250e;
-  --aa-pill-negative: #ffedea;
-  --aa-pill-negative-ink: #831c1e;
-  --aa-pill-warning: #fffbeb;
-  --aa-pill-warning-ink: #92400e;
-  --aa-pill-neutral: #ebebe8;
-  --aa-pill-neutral-ink: #353736;
+  --aa-ground: #f2ece1;
+  --aa-sheet: #fbf8f2;
+  --aa-well: #e7ddcd;
+  --aa-active: #e8dfd0;
+  --aa-line: #e0d6c5;
+  --aa-rule: #ece5d8;
+  --aa-control: #c9bca6;
+  /* The edge of inputs and outlined buttons, their only visible boundary: 3.7:1 on the sheet. */
+  --aa-field: #8a7f6b;
+  --aa-ink: #221c16;
+  --aa-ink-muted: #5b5246;
+  --aa-brand: #28477c;
+  --aa-brand-wash: #e3e9f3;
+  --aa-rubric: #9c2f1c;
+  --aa-positive: #2a6b3f;
+  --aa-negative: #b3261e;
+  --aa-warning: #8a4a0c;
+  --aa-pill-positive: #dff0df;
+  --aa-pill-positive-ink: #12381f;
+  --aa-pill-negative: #f9e4df;
+  --aa-pill-negative-ink: #7a1c14;
+  --aa-pill-warning: #f7ecd0;
+  --aa-pill-warning-ink: #6b3a08;
+  --aa-pill-neutral: #e9e2d5;
+  --aa-pill-neutral-ink: #3a332a;
 }
 
 :root {

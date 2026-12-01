@@ -72,7 +72,7 @@ export function MetadataDialog({ draft, pageCount, error, onChange, onCancel, on
             onSave();
           }}
         >
-          <h2 id="metadata-dialog-title" className="text-base font-semibold">
+          <h2 id="metadata-dialog-title" className="font-text text-2xl leading-tight">
             About this manuscript
           </h2>
           <p id="metadata-dialog-description" className="mt-1 text-sm text-ink-muted">

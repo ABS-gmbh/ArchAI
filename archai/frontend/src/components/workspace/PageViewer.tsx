@@ -97,7 +97,7 @@ export function PageViewer({
           }`}
         >
           <div>
-            <p className="text-base font-semibold">Open a manuscript&apos;s pages</p>
+            <p className="font-text text-3xl leading-tight first-letter:text-rubric">Open a manuscript&apos;s pages</p>
             <p className="mx-auto mt-1 max-w-sm text-sm text-ink-muted">
               Drop the page images here, or choose them. One image per page, in PNG or JPEG; they are sorted by file name.
             </p>

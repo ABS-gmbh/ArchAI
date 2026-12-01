@@ -100,7 +100,7 @@ export function TranscriptionPane({
             id="transcription-heading"
             ref={headingRef}
             tabIndex={-1}
-            className="rounded-sm text-base font-semibold outline-none focus-visible:ring-2 focus-visible:ring-brand"
+            className="rounded-sm font-text text-xl leading-tight outline-none focus-visible:ring-2 focus-visible:ring-brand"
           >
             Transcription
           </h2>
