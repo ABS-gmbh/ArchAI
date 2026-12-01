@@ -488,7 +488,10 @@ the model not to think, except for models named in
 `CHAT_DISABLE_THINKING_EXCEPT` (default `mistral-large`, which refuses the
 request); `CHAT_DISABLE_THINKING=false` stops it. A model that refuses it
 (400 naming chat_template) is asked again without it and not sent it again
-until a restart. glm-5.3 accepts the request and thinks anyway.
+until a restart. glm-5.3 accepts the request and thinks anyway. Label
+analysis never falls back to a model that thinks regardless (glm-5.3, the
+excepted ones, and any that refused the request): it answers an initial in 32
+tokens, which such a model spends on thinking.
 
 The `search_index` check fails when `RAG_EMBEDDING_MODEL` names a provider
 model (the default, `multilingual-e5-large-instruct`) and there is no chat

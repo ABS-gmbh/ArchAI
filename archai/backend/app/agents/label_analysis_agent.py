@@ -15,8 +15,8 @@ from app.agents.base import BaseAgent
 from app.agents.crop_agent import decode_image_bytes, encode_png_base64
 from app.config import settings
 from app.core.constants import FINAL_CLASSES
+from app.services import provider_thinking, setup_notices
 from app.services.provider_thinking import ThinkingOnlyAnswer
-from app.services import setup_notices
 from app.services.public_errors import public_failure, rate_limited
 from app.services.glm_ollama_ocr import GlmOllamaOcrError, build_glm_ocr_prompt, run_glm_ollama_ocr
 from app.services.model_router import get_task_model_assignments, is_vision_model
@@ -1586,6 +1586,9 @@ def label_retry_model(requested_model: str, available: Sequence[str], *, prefer_
     A function of its own so /api/health can say which model that would be
     without asking the provider (routers/health.py, task_models).
     """
+    # Never a model that thinks however it is asked: label analysis answers in
+    # 32 tokens for an initial, which such a model spends on thinking.
+    available = [m for m in available if not provider_thinking.thinks_regardless(m)]
     if not available:
         return None
     assignments = get_task_model_assignments()

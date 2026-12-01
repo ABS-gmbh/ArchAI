@@ -32,16 +32,16 @@ def get_task_model_assignments() -> TaskModelAssignments:
     label_visual_model = str(
         settings.label_visual_model
         or settings.saia_label_analysis_model
-        or "qwen3-vl-30b-a3b-instruct"
-    ).strip() or "qwen3-vl-30b-a3b-instruct"
+        or "qwen3.5-397b-a17b"
+    ).strip() or "qwen3.5-397b-a17b"
     label_visual_fallback_model = str(
         settings.label_visual_fallback_model
-        or "internvl3.5-30b-a3b"
-    ).strip() or "internvl3.5-30b-a3b"
+        or "gemma-4-31b-it"
+    ).strip() or "gemma-4-31b-it"
     verifier_model = str(
         settings.paleography_verification_model
         or chat_rag_model
-        or "qwen3-235b-a22b"
+        or "deepseek-v4.1-flash-1017"
     ).strip() or chat_rag_model
     embedding_model = str(
         settings.rag_embedding_model
@@ -195,20 +195,31 @@ def model_kind(model_id: str) -> ModelKind:
 # Models that check answers when the configured verifier cannot: it is not
 # offered, or it is the model that wrote the answer (a model checking its own
 # answer is weaker than a second model). Fast ones first, as the user asked
-# (2026-11-25: "make the pipeline fast"). Chosen by name from the provider's
-# documentation ("flash" variants, few active parameters) and not yet timed:
-# worker 2's measurements will set this order and the verifier's default.
-FAST_VERIFIER_MODELS = ("deepseek-v4.1-flash-1017", "deepseek-v4-flash-0731", "glm-5.3-flash", "qwen3.6-35b-a3b")
+# (2026-11-25: "make the pipeline fast"). Timed on a short question with
+# thinking off (2026-11-25): the two DeepSeek Flash models sent their first
+# token after 0.1 to 0.2 s, qwen3.6-35b-a3b after 1.1 s. glm-5.3-flash was on
+# this list by its name; it ignores the thinking-off switch and needed 13 s,
+# so it left. How many wrong answers each catches has not been measured.
+FAST_VERIFIER_MODELS = ("deepseek-v4.1-flash-1017", "deepseek-v4-flash-0731", "qwen3.6-35b-a3b")
 
 
 def second_model_for_checking(answering_model: str, offered: Sequence[str], *, exclude: Sequence[str] = ()) -> str | None:
-    """A model from *offered* to check an answer written by *answering_model*, never that model; None if there is none."""
+    """A model from *offered* to check an answer written by *answering_model*, never that model; None if there is none.
+
+    A fast one where there is one; otherwise any model that answers questions
+    (not an embedding, code or audio model), one that can be told not to think
+    before one that thinks however it is asked: the check has a token budget,
+    which such a model spends on thinking.
+    """
+    from app.services import provider_thinking
+
     by_lower = {str(model).lower(): str(model) for model in offered}
     skip = {str(answering_model or "").lower(), *(str(model).lower() for model in exclude)}
     for model in FAST_VERIFIER_MODELS:
         if model.lower() in by_lower and model.lower() not in skip:
             return by_lower[model.lower()]
-    for model in offered:
-        if str(model).lower() not in skip:
-            return str(model)
-    return None
+    others = [str(model) for model in offered if str(model).lower() not in skip and model_kind(str(model)) == "chat"]
+    for model in others:
+        if not provider_thinking.thinks_regardless(model):
+            return model
+    return others[0] if others else None
