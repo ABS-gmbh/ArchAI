@@ -7,6 +7,7 @@ import type { WorkspaceChatMessage } from "@/lib/workspace/types";
 
 import { describeVerification } from "./chatAnswer";
 import { followsTheChange, isAtEnd } from "./conversationScroll";
+import { splitEmphasis } from "./answerMarkup";
 import { type ChatSource, citedSourceList, describeLines, sourceLineIds, splitCitations } from "./citations";
 import { ExtractionBadges } from "./ExtractionBadges";
 import { RetrievalBadges } from "./RetrievalBadges";
@@ -84,55 +85,80 @@ function CitationButton({
   );
 }
 
-/** The answer's text, each [n] that stands for lines of this page a button; any other label stays as written. */
-function CitedAnswer({ text, sources, ...props }: { text: string; sources: readonly ChatSource[] } & CitationProps) {
-  const byLabel = new Map(sources.map((source) => [source.label, source]));
+/**
+ * A model's text with its emphasis marks read as emphasis (answerMarkup.ts):
+ * *quoted* is set in italics and **named** in bold, not shown with its
+ * asterisks. *children* renders the text of each run, so an answer's [n]
+ * inside an emphasised run is still a button.
+ */
+function Marked({ text, children = (run) => run }: { text: string; children?: (run: string) => ReactNode }) {
   return (
     <>
-      {splitCitations(text).map((part, index) => {
+      {splitEmphasis(text).map((part, index) => {
+        const run = children(part.text);
         if (part.kind === "text") {
-          return <Fragment key={index}>{part.text}</Fragment>;
+          return <Fragment key={index}>{run}</Fragment>;
+        }
+        if (part.kind === "em") {
+          return <em key={index}>{run}</em>;
         }
         return (
-          <Fragment key={index}>
-            [
-            {part.labels.map((label, at) => {
-              const source = byLabel.get(label);
-              const lineIds = sourceLineIds(source, props.lines, props.runId);
-              const separator = at ? ", " : "";
-              if (!source || !lineIds.length) {
-                return (
-                  <Fragment key={at}>
-                    {separator}
-                    {label}
-                  </Fragment>
-                );
-              }
-              return (
-                <Fragment key={at}>
-                  {separator}
-                  <CitationButton
-                    source={source}
-                    lineIds={lineIds}
-                    pinnedKey={props.pinnedKey}
-                    onPreviewLines={props.onPreviewLines}
-                    onPinLines={props.onPinLines}
-                    // The label is one or two digits of small text: an overlay
-                    // makes the target about 24 px each way for a finger,
-                    // without moving the line.
-                    className="relative px-0.5 text-xs font-medium text-brand underline decoration-dotted underline-offset-2 after:absolute after:-inset-x-2 after:-inset-y-1 after:content-[''] hover:decoration-solid"
-                  >
-                    {label}
-                  </CitationButton>
-                </Fragment>
-              );
-            })}
-            ]
-          </Fragment>
+          <strong key={index} className="font-semibold">
+            {part.kind === "strong-em" ? <em>{run}</em> : run}
+          </strong>
         );
       })}
     </>
   );
+}
+
+/** The answer's text, each [n] that stands for lines of this page a button; any other label stays as written. */
+function CitedAnswer({ text, sources, ...props }: { text: string; sources: readonly ChatSource[] } & CitationProps) {
+  const byLabel = new Map(sources.map((source) => [source.label, source]));
+  const cited = (run: string) =>
+    splitCitations(run).map((part, index) => {
+      if (part.kind === "text") {
+        return <Fragment key={index}>{part.text}</Fragment>;
+      }
+      return (
+        <Fragment key={index}>
+          [
+          {part.labels.map((label, at) => {
+            const source = byLabel.get(label);
+            const lineIds = sourceLineIds(source, props.lines, props.runId);
+            const separator = at ? ", " : "";
+            if (!source || !lineIds.length) {
+              return (
+                <Fragment key={at}>
+                  {separator}
+                  {label}
+                </Fragment>
+              );
+            }
+            return (
+              <Fragment key={at}>
+                {separator}
+                <CitationButton
+                  source={source}
+                  lineIds={lineIds}
+                  pinnedKey={props.pinnedKey}
+                  onPreviewLines={props.onPreviewLines}
+                  onPinLines={props.onPinLines}
+                  // The label is one or two digits of small text: an overlay
+                  // makes the target about 24 px each way for a finger,
+                  // without moving the line.
+                  className="relative px-0.5 text-xs font-medium not-italic text-brand underline decoration-dotted underline-offset-2 after:absolute after:-inset-x-2 after:-inset-y-1 after:content-[''] hover:decoration-solid"
+                >
+                  {label}
+                </CitationButton>
+              </Fragment>
+            );
+          })}
+          ]
+        </Fragment>
+      );
+    });
+  return <Marked text={text}>{cited}</Marked>;
 }
 
 /**
@@ -212,13 +238,15 @@ function VerificationNote({ message }: { message: WorkspaceChatMessage }) {
       {note.corrected ? (
         <p className="mt-1 whitespace-pre-wrap break-words text-sm leading-6">
           <span className="text-xs text-ink-muted">The checker&apos;s wording: </span>
-          {note.corrected}
+          <Marked text={note.corrected} />
         </p>
       ) : null}
       {note.notes.length ? (
         <ul className="mt-1 list-disc space-y-0.5 pl-4 text-ink-muted">
           {note.notes.map((text) => (
-            <li key={text}>{text}</li>
+            <li key={text}>
+              <Marked text={text} />
+            </li>
           ))}
         </ul>
       ) : null}
@@ -331,6 +359,9 @@ export function ChatPanel({
                       <p className={`whitespace-pre-wrap break-words ${message.failed ? "text-negative" : ""}`}>
                         {!mine && !message.failed && message.sources?.length ? (
                           <CitedAnswer text={message.content} sources={message.sources} {...citation} />
+                        ) : !mine && !message.failed ? (
+                          // A model's answer without sources; a reader's own words and an error stay as written.
+                          <Marked text={message.content} />
                         ) : (
                           message.content
                         )}
