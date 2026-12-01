@@ -59,7 +59,7 @@ import {
 import { BackendStatusBanner } from "./BackendStatusBanner";
 import { answerProper, replyAnnouncement as announcementForReply } from "./chatAnswer";
 import { type ProviderWait, waitFrom, waitShown } from "./providerWait";
-import { parseSources } from "./citations";
+import { parseCitations, parseSources } from "./citations";
 import { chatNotice, type ChatProviderState, defaultChatModel, providerState } from "./chatAvailability";
 import { ChatPanel } from "./ChatPanel";
 import { DocumentPanel } from "./DocumentPanel";
@@ -753,6 +753,7 @@ export function DocumentChatWorkspace({ initialDocumentId }: DocumentChatWorkspa
             retrieval: answer.retrieval ?? null,
             check: answer.check === "checking" ? "checking" : undefined,
             sources: parseSources(answer.sources),
+            citations: parseCitations(answer.citations),
           });
           if (chatRequestRef.current === request) {
             setSending(false);
@@ -777,6 +778,7 @@ export function DocumentChatWorkspace({ initialDocumentId }: DocumentChatWorkspa
             retrieval: result.retrieval ?? null,
             check: result.check === "not_checked" ? "not_checked" : undefined,
             sources: parseSources(result.sources),
+            citations: parseCitations(result.citations),
             verification: result.verification
               ? {
                   assessment: String(result.verification.assessment || ""),

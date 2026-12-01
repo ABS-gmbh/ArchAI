@@ -1,4 +1,4 @@
-import type { ChatRetrievalStatus, ChatSource } from "@/lib/api/chat";
+import type { ChatCitation, ChatRetrievalStatus, ChatSource } from "@/lib/api/chat";
 
 export type ChatRole = "user" | "assistant" | "system";
 
@@ -44,6 +44,8 @@ export interface WorkspaceChatMessage {
   check?: "checking" | "not_checked";
   /** What each [n] label of the answer stands for: its run and its lines on the page. */
   sources?: ChatSource[];
+  /** Which lines each citation of the answer points at, in the order the labels appear. */
+  citations?: ChatCitation[];
 }
 
 export interface WorkspacePersistedState {

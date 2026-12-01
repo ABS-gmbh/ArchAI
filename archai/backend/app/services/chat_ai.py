@@ -21,6 +21,7 @@ from app.services.model_router import (
     model_kind,
     task_models_not_offered,
 )
+from app.services.citation_lines import citation_lines
 from app.services.chat_presentation import (
     _build_stage_metadata,
     _chat_inspection_payload,
@@ -505,11 +506,21 @@ class RetrievedEvidence(str):
 
     retrieval: dict[str, Any]
     sources: list[dict[str, Any]]
+    # The text of each run the sources come from (by run id), kept to find the
+    # lines an answer's citations point at (:func:`_citations`).
+    run_texts: dict[str, str]
 
-    def __new__(cls, text: str, retrieval: dict[str, Any], sources: list[dict[str, Any]] | None = None) -> "RetrievedEvidence":
+    def __new__(
+        cls,
+        text: str,
+        retrieval: dict[str, Any],
+        sources: list[dict[str, Any]] | None = None,
+        run_texts: dict[str, str] | None = None,
+    ) -> "RetrievedEvidence":
         obj = super().__new__(cls, text)
         obj.retrieval = retrieval
         obj.sources = list(sources or [])
+        obj.run_texts = dict(run_texts or {})
         return obj
 
 
@@ -530,6 +541,20 @@ def _cited_sources(answer: str, evidence: str) -> list[dict[str, Any]]:
     for source in sources:
         source["cited"] = source["label"] in cited
     return sources
+
+
+def _citations(answer: str, evidence: str) -> list[dict[str, Any]]:
+    """Each label the answer cites, in order, with the page lines it points at where they can be told.
+
+    A label stands for a block that can be the whole page; the words the
+    answer quotes before a citation say which of its lines are meant
+    (:mod:`app.services.citation_lines`). Returned with every answer as
+    ``citations``, beside ``sources``.
+    """
+    sources = getattr(evidence, "sources", None) or []
+    if not sources:
+        return []
+    return citation_lines(answer, sources, getattr(evidence, "run_texts", None) or {})
 
 
 def _retrieval_status(
@@ -1022,9 +1047,11 @@ def _retrieve_evidence(
 
     evidence_parts: list[str] = []
     sources: list[dict[str, Any]] = []
+    run_texts: dict[str, str] = {}
     if hits:
         evidence_parts.append(format_evidence_blocks(hits))
-        sources = evidence_sources(hits, _run_texts(hits))
+        run_texts = _run_texts(hits)
+        sources = evidence_sources(hits, run_texts)
 
     # Debug logging
     if hits:
@@ -1088,7 +1115,7 @@ def _retrieve_evidence(
             len(entity_hits),
         )
 
-    return RetrievedEvidence("\n\n".join(part for part in evidence_parts if part), retrieval, sources)
+    return RetrievedEvidence("\n\n".join(part for part in evidence_parts if part), retrieval, sources, run_texts)
 
 
 def _run_texts(hits: Sequence[dict[str, Any]]) -> dict[str, str]:
@@ -1564,6 +1591,7 @@ def create_chat_completion(
         "verification": verification,
         "retrieval": retrieval,
         "sources": _cited_sources(draft_text, evidence_text),
+        "citations": _citations(draft_text, evidence_text),
     }
 
 
@@ -1669,6 +1697,7 @@ def stream_chat_completion(
         "checking": checking,
         # With the answer, so the workspace's [n] buttons come before the verdict.
         "sources": _cited_sources(full_text, evidence_text),
+        "citations": _citations(full_text, evidence_text),
     }
 
     verification = _run_paleography_verification(
@@ -1728,4 +1757,5 @@ def stream_chat_completion(
         "verification": verification,
         "retrieval": retrieval,
         "sources": _cited_sources(full_text[: len(full_text) - len(appendix)] if appendix else full_text, evidence_text),
+        "citations": _citations(full_text[: len(full_text) - len(appendix)] if appendix else full_text, evidence_text),
     }

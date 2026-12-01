@@ -1,7 +1,20 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { citedSourceList, describeLines, isSourceList, parseSources, sourceLineIds, splitCitations } from "./citations";
+import {
+  type ChatCitation,
+  type ChatSource,
+  citationLineIds,
+  citedSourceList,
+  describeCitation,
+  describeLines,
+  isCitationList,
+  isSourceList,
+  parseCitations,
+  parseSources,
+  sourceLineIds,
+  splitCitations,
+} from "./citations";
 
 // An answer as the backend returns one since the evidence is labelled [1], [2], ... (2026-11-25).
 const ANSWER = "Caldus de Lausanne witnesses the grant [2]. The date is given as 1214 [1][3], and the price [2, 4].";
@@ -97,5 +110,63 @@ describe("describeLines and citedSourceList", () => {
       ["3", "Lines not known", 0],
       ["4", "From another reading of the page", 0],
     ]);
+  });
+});
+
+describe("the lines one citation points at", () => {
+  const page = Array.from({ length: 28 }, (_, index) => ({ id: `line-${index + 1}` }));
+  const block: ChatSource = { label: "1", run_id: "run-1", line_start: 1, line_end: 28, cited: true };
+
+  it("reads the backend's list, in order, and stops at an entry that is not one", () => {
+    assert.deepEqual(parseCitations([{ label: "1", lines: [[2, 2]] }, { label: "1" }, { label: "2", lines: [[5, 6], [9, 9]] }]), [
+      { label: "1", lines: [[2, 2]] },
+      { label: "1" },
+      { label: "2", lines: [[5, 6], [9, 9]] },
+    ]);
+    // Entries are matched to the answer's labels by position: one bad entry must not shift the rest.
+    assert.deepEqual(parseCitations([{ label: "1" }, { nonsense: true }, { label: "2" }]), [{ label: "1" }]);
+    // Lines that are not ranges are dropped; the citation then stands for its block.
+    assert.deepEqual(parseCitations([{ label: "1", lines: [[3, 2]] }, { label: "2", lines: "2" }]), [{ label: "1" }, { label: "2" }]);
+    assert.deepEqual(parseCitations(undefined), []);
+  });
+
+  it("lights the quoted lines, not the block", () => {
+    assert.deepEqual(citationLineIds(block, { label: "1", lines: [[2, 2]] }, page, "run-1"), ["line-2"]);
+    assert.deepEqual(citationLineIds(block, { label: "1", lines: [[2, 3], [14, 14]] }, page, "run-1"), ["line-2", "line-3", "line-14"]);
+  });
+
+  it("falls back to the block when the citation has no lines, is for another label, or leaves the block", () => {
+    const whole = page.map((line) => line.id);
+    assert.deepEqual(citationLineIds(block, { label: "1" }, page, "run-1"), whole);
+    assert.deepEqual(citationLineIds(block, undefined, page, "run-1"), whole);
+    assert.deepEqual(citationLineIds(block, { label: "2", lines: [[2, 2]] }, page, "run-1"), whole);
+    assert.deepEqual(citationLineIds(block, { label: "1", lines: [[27, 30]] }, page, "run-1"), whole);
+    // A source of another reading lights nothing, whatever the citation says.
+    assert.deepEqual(citationLineIds(block, { label: "1", lines: [[2, 2]] }, page, "run-2"), []);
+  });
+
+  it("says where a citation points", () => {
+    assert.equal(describeCitation(block, { label: "1", lines: [[2, 2]] }), "line 2");
+    assert.equal(describeCitation(block, { label: "1", lines: [[2, 3]] }), "lines 2 to 3");
+    assert.equal(describeCitation(block, { label: "1", lines: [[2, 2], [14, 14]] }), "lines 2 and 14");
+    assert.equal(describeCitation(block, { label: "1", lines: [[2, 2], [5, 6], [14, 14]] }), "lines 2, 5 to 6 and 14");
+    assert.equal(describeCitation(block, { label: "1" }), "lines 1 to 28");
+  });
+
+  it("lists a source by the lines its citations point at, or by its block when one cites it whole", () => {
+    const words = (citations: ChatCitation[]) => citedSourceList([block], page, "run-1", citations).map((entry) => [entry.words, entry.lineIds.length]);
+    assert.deepEqual(words([{ label: "1", lines: [[2, 2]] }, { label: "1", lines: [[3, 3]] }, { label: "1", lines: [[14, 14]] }]), [["Lines 2 to 3 and 14", 3]]);
+    assert.deepEqual(words([{ label: "1", lines: [[2, 2]] }, { label: "1" }]), [["Lines 1 to 28", 28]]);
+    assert.deepEqual(words([]), [["Lines 1 to 28", 28]]);
+    // Too many separate places to read as one: the block is named.
+    assert.deepEqual(words([{ label: "1", lines: [[1, 1], [4, 4], [8, 8], [12, 12], [20, 20]] }]), [["Lines 1 to 28", 28]]);
+  });
+
+  it("knows a stored list from anything else", () => {
+    assert.equal(isCitationList([{ label: "1", lines: [[2, 2]] }, { label: "2" }]), true);
+    assert.equal(isCitationList([]), true);
+    assert.equal(isCitationList([{ label: "1", lines: [[3, 2]] }]), false);
+    assert.equal(isCitationList([{ label: "x" }]), false);
+    assert.equal(isCitationList("no"), false);
   });
 });

@@ -8,7 +8,7 @@ import type { WorkspaceChatMessage } from "@/lib/workspace/types";
 import { describeVerification } from "./chatAnswer";
 import { followsTheChange, isAtEnd } from "./conversationScroll";
 import { splitEmphasis } from "./answerMarkup";
-import { type ChatSource, citedSourceList, describeLines, sourceLineIds, splitCitations } from "./citations";
+import { type ChatCitation, type ChatSource, citationLineIds, citedSourceList, describeCitation, splitCitations } from "./citations";
 import { ExtractionBadges } from "./ExtractionBadges";
 import { RetrievalBadges } from "./RetrievalBadges";
 import { Button, Icon } from "./ui";
@@ -58,20 +58,21 @@ interface CitationProps {
 /** One [n] that stands for lines of the page: a button that lights them up. */
 function CitationButton({
   source,
+  where,
   lineIds,
   children,
   pinnedKey,
   onPreviewLines,
   onPinLines,
   className,
-}: { source: ChatSource; lineIds: string[]; children: ReactNode; className: string } & Pick<
+}: { source: ChatSource; where: string | null; lineIds: string[]; children: ReactNode; className: string } & Pick<
   CitationProps,
   "pinnedKey" | "onPreviewLines" | "onPinLines"
 >) {
   return (
     <button
       type="button"
-      aria-label={`Source ${source.label}: ${describeLines(source)} of the page`}
+      aria-label={`Source ${source.label}: ${where} of the page`}
       aria-pressed={pinnedKey === lineIds.join(" ")}
       onFocus={() => onPreviewLines(lineIds)}
       onBlur={() => onPreviewLines(null)}
@@ -113,8 +114,17 @@ function Marked({ text, children = (run) => run }: { text: string; children?: (r
 }
 
 /** The answer's text, each [n] that stands for lines of this page a button; any other label stays as written. */
-function CitedAnswer({ text, sources, ...props }: { text: string; sources: readonly ChatSource[] } & CitationProps) {
+function CitedAnswer({
+  text,
+  sources,
+  citations,
+  ...props
+}: { text: string; sources: readonly ChatSource[]; citations: readonly ChatCitation[] } & CitationProps) {
   const byLabel = new Map(sources.map((source) => [source.label, source]));
+  // The backend lists the answer's labels in the order they appear, each with
+  // the lines the answer quoted where it could tell them: the n-th label here
+  // is its n-th entry. The runs are rendered in order, so a count will do.
+  let nth = 0;
   const cited = (run: string) =>
     splitCitations(run).map((part, index) => {
       if (part.kind === "text") {
@@ -125,7 +135,8 @@ function CitedAnswer({ text, sources, ...props }: { text: string; sources: reado
           [
           {part.labels.map((label, at) => {
             const source = byLabel.get(label);
-            const lineIds = sourceLineIds(source, props.lines, props.runId);
+            const citation = citations[nth++];
+            const lineIds = citationLineIds(source, citation, props.lines, props.runId);
             const separator = at ? ", " : "";
             if (!source || !lineIds.length) {
               return (
@@ -140,6 +151,7 @@ function CitedAnswer({ text, sources, ...props }: { text: string; sources: reado
                 {separator}
                 <CitationButton
                   source={source}
+                  where={describeCitation(source, citation)}
                   lineIds={lineIds}
                   pinnedKey={props.pinnedKey}
                   onPreviewLines={props.onPreviewLines}
@@ -168,9 +180,13 @@ function CitedAnswer({ text, sources, ...props }: { text: string; sources: reado
  * with three answers met 18 stops on the way back up). A pointer over an
  * entry, or a click on it, still lights its lines up.
  */
-function SourceList({ sources, ...props }: { sources: readonly ChatSource[] } & CitationProps) {
+function SourceList({
+  sources,
+  citations,
+  ...props
+}: { sources: readonly ChatSource[]; citations: readonly ChatCitation[] } & CitationProps) {
   const headingId = useId();
-  const listed = citedSourceList(sources, props.lines, props.runId);
+  const listed = citedSourceList(sources, props.lines, props.runId, citations);
   if (!listed.length) {
     return null;
   }
@@ -358,7 +374,7 @@ export function ChatPanel({
                     {message.content ? (
                       <p className={`whitespace-pre-wrap break-words ${message.failed ? "text-negative" : ""}`}>
                         {!mine && !message.failed && message.sources?.length ? (
-                          <CitedAnswer text={message.content} sources={message.sources} {...citation} />
+                          <CitedAnswer text={message.content} sources={message.sources} citations={message.citations ?? []} {...citation} />
                         ) : !mine && !message.failed ? (
                           // A model's answer without sources; a reader's own words and an error stay as written.
                           <Marked text={message.content} />
@@ -372,7 +388,9 @@ export function ChatPanel({
                       </p>
                     ) : null}
                     {message.extractionBadges?.length ? <ExtractionBadges badges={message.extractionBadges} /> : null}
-                    {!mine && !message.failed && message.sources?.length ? <SourceList sources={message.sources} {...citation} /> : null}
+                    {!mine && !message.failed && message.sources?.length ? (
+                      <SourceList sources={message.sources} citations={message.citations ?? []} {...citation} />
+                    ) : null}
                     {!mine && message.retrieval ? <RetrievalBadges retrieval={message.retrieval} /> : null}
                     {!mine ? <VerificationNote message={message} /> : null}
                     {message.imageUrl ? (

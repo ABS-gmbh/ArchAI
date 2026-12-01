@@ -205,6 +205,13 @@ See [deployment.md, "Behind a reverse proxy"](deployment.md#behind-a-reverse-pro
   shows each cited label with lines on the page as a button that lights them
   up, lists the cited sources under the answer, and keeps them with the
   conversation.
+- `POST /api/chat/completions` also answers `citations`, beside `sources` and
+  in the same events: one entry for each label the answer cites, in the
+  order they appear, `{"label": "1"}`, with `lines` (pairs of first and last
+  page line) when the words the answer quotes before the citation are found
+  in the label's block. A label can stand for the whole page; a citation
+  with `lines` points at the lines the answer used, and the workspace lights
+  those. Without `lines` a citation stands for its block, as before.
 - `POST /api/chat/completions` answers `answer`, the answer alone, in the
   response and the stream's `done` event (the stream's `answer` event already
   carries it as `text`). `text` keeps the "[Verification]"

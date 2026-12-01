@@ -7,9 +7,9 @@
 // numbering). The workspace turns a label with lines on the page shown into a
 // button that lights those lines up; any other label stays plain text.
 
-import type { ChatSource } from "@/lib/api/chat";
+import type { ChatCitation, ChatSource } from "@/lib/api/chat";
 
-export type { ChatSource };
+export type { ChatCitation, ChatSource };
 
 /** The same labels the backend recognises (chat_ai._CITATION_RE): [2], [2, 3], [2;3]. */
 const CITATION = /\[(\d{1,3}(?:\s*[,;]\s*\d{1,3})*)\]/g;
@@ -100,18 +100,122 @@ export function describeLines(source: ChatSource): string | null {
   return source.line_start === source.line_end ? `line ${source.line_start}` : `lines ${source.line_start} to ${source.line_end}`;
 }
 
-/** The sources the answer cites, in label order, each said in words for the list under the answer. */
+const isRange = (value: unknown): value is [number, number] =>
+  Array.isArray(value) && value.length === 2 && isLineNumber(value[0]) && isLineNumber(value[1]) && value[1] >= value[0];
+
+/**
+ * The answer's `citations`, validated: one entry per label it cites, in order.
+ * An entry that is not one ends the list there, since the entries are matched
+ * to the answer's labels by position; lines that are not line ranges are left
+ * out, and the citation then stands for its whole block.
+ */
+export function parseCitations(raw: unknown): ChatCitation[] {
+  const parsed: ChatCitation[] = [];
+  for (const entry of Array.isArray(raw) ? raw : []) {
+    const value = entry as Record<string, unknown> | null;
+    if (!value || typeof value !== "object" || typeof value.label !== "string" || !/^\d{1,3}$/.test(value.label)) {
+      break;
+    }
+    const citation: ChatCitation = { label: value.label };
+    if (Array.isArray(value.lines) && value.lines.length > 0 && value.lines.every(isRange)) {
+      citation.lines = value.lines.map(([first, last]) => [first, last] as [number, number]);
+    }
+    parsed.push(citation);
+  }
+  return parsed;
+}
+
+/** Whether *value* is a list of citations as the workspace stores them (workspacePersistence). */
+export function isCitationList(value: unknown): boolean {
+  return Array.isArray(value) && parseCitations(value).length === value.length &&
+    value.every((entry) => (entry as { lines?: unknown }).lines === undefined || parseCitations([entry])[0]?.lines !== undefined);
+}
+
+/**
+ * The ranges of a citation that lie within its source's own lines, or none:
+ * the citation is for another label, has no lines of its own, or names lines
+ * outside the block the label stands for.
+ */
+function ownRanges(source: ChatSource | undefined, citation: ChatCitation | undefined): [number, number][] {
+  if (!source || !citation?.lines || citation.label !== source.label || source.line_start === undefined || source.line_end === undefined) {
+    return [];
+  }
+  const { line_start: first, line_end: last } = source;
+  return citation.lines.every(([from, to]) => from >= first && to <= last) ? citation.lines : [];
+}
+
+/**
+ * The ids of the rows one citation points at: the lines the answer quoted
+ * where the backend could tell them (*citation*), else the whole block
+ * (:func:`sourceLineIds`). Like it, none when the source is not of this page.
+ */
+export function citationLineIds(
+  source: ChatSource | undefined,
+  citation: ChatCitation | undefined,
+  lines: readonly { id: string }[],
+  runId: string | null,
+): string[] {
+  const block = sourceLineIds(source, lines, runId);
+  const ranges = ownRanges(source, citation);
+  if (!block.length || !ranges.length) {
+    return block;
+  }
+  return ranges.flatMap(([from, to]) => lines.slice(from - 1, to).map((line) => line.id));
+}
+
+/** "line 4", "lines 4 to 7", "lines 2 and 9", "lines 2, 5 to 6 and 9". */
+function rangesInWords(ranges: readonly [number, number][]): string {
+  const parts = ranges.map(([from, to]) => (from === to ? `${from}` : `${from} to ${to}`));
+  const single = ranges.length === 1 && ranges[0][0] === ranges[0][1];
+  const list = parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}` : parts[0];
+  return `${single ? "line" : "lines"} ${list}`;
+}
+
+/** What one citation points at, in words: its own lines where it has them, else its block's. */
+export function describeCitation(source: ChatSource, citation: ChatCitation | undefined): string | null {
+  const ranges = ownRanges(source, citation);
+  return ranges.length ? rangesInWords(ranges) : describeLines(source);
+}
+
+/** Line ranges put in order and joined where they touch or overlap. */
+function mergeRanges(ranges: readonly [number, number][]): [number, number][] {
+  const merged: [number, number][] = [];
+  for (const [from, to] of [...ranges].sort((a, b) => a[0] - b[0])) {
+    const last = merged[merged.length - 1];
+    if (last && from <= last[1] + 1) {
+      last[1] = Math.max(last[1], to);
+    } else {
+      merged.push([from, to]);
+    }
+  }
+  return merged;
+}
+
+// More ranges than this for one label read as a list of numbers, not a place: the block is named instead.
+const MAX_RANGES_IN_WORDS = 4;
+
+/**
+ * The sources the answer cites, in label order, each said in words for the
+ * list under the answer. A label whose every citation points at lines of its
+ * own is listed by those lines; one cited as a whole anywhere, by its block.
+ */
 export function citedSourceList(
   sources: readonly ChatSource[],
   lines: readonly { id: string }[],
   runId: string | null,
+  citations: readonly ChatCitation[] = [],
 ): { source: ChatSource; words: string; lineIds: string[] }[] {
   return sources
     .filter((source) => source.cited)
     .sort((a, b) => Number(a.label) - Number(b.label))
     .map((source) => {
-      const lineIds = sourceLineIds(source, lines, runId);
-      const lineWords = describeLines(source);
+      const mine = citations.filter((citation) => citation.label === source.label);
+      const narrowed = mine.map((citation) => ownRanges(source, citation));
+      const ranges = mine.length > 0 && narrowed.every((own) => own.length > 0) ? mergeRanges(narrowed.flat()) : [];
+      const pointed = ranges.length > 0 && ranges.length <= MAX_RANGES_IN_WORDS;
+      const block = sourceLineIds(source, lines, runId);
+      const lineIds = pointed && block.length ? ranges.flatMap(([from, to]) => lines.slice(from - 1, to).map((line) => line.id)) : block;
+      const lineWords = pointed ? rangesInWords(ranges) : describeLines(source);
       const words = lineIds.length && lineWords
         ? lineWords.charAt(0).toUpperCase() + lineWords.slice(1)
         : source.run_id && runId && source.run_id !== runId
