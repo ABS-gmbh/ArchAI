@@ -59,6 +59,7 @@ import {
 import { BackendStatusBanner } from "./BackendStatusBanner";
 import { answerProper, replyAnnouncement as announcementForReply } from "./chatAnswer";
 import { type ProviderWait, waitFrom, waitShown } from "./providerWait";
+import { useMediaQuery, useStoredChoice } from "./browserState";
 import { parseCitations, parseSources } from "./citations";
 import { chatNotice, type ChatProviderState, defaultChatModel, providerState } from "./chatAvailability";
 import { ChatPanel } from "./ChatPanel";
@@ -70,6 +71,7 @@ import { MetadataDialog } from "./MetadataDialog";
 import { PageViewer } from "./PageViewer";
 import { RunPanel, stageInWords } from "./RunPanel";
 import { IDLE_READ_STATE, type ReadState, type TranscriptionLine, TranscriptionPane } from "./TranscriptionPane";
+import { type SidebarItem, WorkspaceSidebar } from "./WorkspaceSidebar";
 import {
   type PageStateMaps,
   readingsFromState,
@@ -261,6 +263,12 @@ export function DocumentChatWorkspace({ initialDocumentId }: DocumentChatWorkspa
   const [pane, setPane] = useState<WorkspacePane>(() =>
     typeof window !== "undefined" && window.matchMedia("(max-width: 767px)").matches ? "page" : "text",
   );
+  // The sidebar is wide where there is room for it (1440px up) unless the
+  // reader folded or unfolded it, which this browser remembers.
+  const roomForWideSidebar = useMediaQuery("(min-width: 1440px)");
+  const hasTextColumn = useMediaQuery("(min-width: 1280px)");
+  const [sidebarChoice, setSidebarChoice] = useStoredChoice("archai_sidebar");
+  const sidebarExpanded = sidebarChoice === "wide" || (sidebarChoice !== "narrow" && roomForWideSidebar);
   const runFollowersRef = useRef<Set<AbortController>>(new Set());
   // Counts chat requests: the latest one owns the composer (a check may outlive its answer).
   const chatRequestRef = useRef(0);
@@ -1847,6 +1855,17 @@ export function DocumentChatWorkspace({ initialDocumentId }: DocumentChatWorkspa
     { id: "run", label: "Steps" },
     { id: "about", label: "Document" },
   ];
+  // From 768px the panes are listed down the sidebar and the page stays open
+  // beside them; the row of tabs above is what a phone has instead. From
+  // 1280px the transcription has its own column and leaves the list.
+  const sidebarItems: SidebarItem[] = [
+    { id: "text", label: "Transcription", short: "Text", icon: "text", controls: "pane-text", only: "xl:hidden" },
+    { id: "ask", label: "Ask", icon: "ask", controls: "pane-panel" },
+    { id: "names", label: "Names", icon: "names", count: namesCount, controls: "pane-panel" },
+    { id: "run", label: "Steps", icon: "steps", controls: "pane-panel" },
+    { id: "about", label: "Document", icon: "document", controls: "pane-panel" },
+  ];
+  const sidebarSelected = hasTextColumn ? panel : pane === "page" ? "text" : pane;
   const PANE_REGION: Record<WorkspacePane, string> = {
     page: "pane-page",
     text: "pane-text",
@@ -1941,7 +1960,21 @@ export function DocumentChatWorkspace({ initialDocumentId }: DocumentChatWorkspa
   // height (a phone on its side, or a small window at 200% zoom) the panes
   // would be slits, so the shell keeps that height and the page scrolls.
   return (
-    <div className="flex h-dvh min-h-[30rem] flex-col bg-ground text-ink">
+    <div className="flex h-dvh min-h-[30rem] bg-ground text-ink">
+      {/* Down the left from 768px: the product, the panes and the document's pages. */}
+      <WorkspaceSidebar
+        inert={Boolean(pendingUpload)}
+        expanded={sidebarExpanded}
+        onToggle={() => setSidebarChoice(sidebarExpanded ? "narrow" : "wide")}
+        items={sidebarItems}
+        selectedId={sidebarSelected}
+        onSelect={(id) => setPane(id as WorkspacePane)}
+        pages={currentDocument?.pages ?? []}
+        currentPageIndex={currentPageIndex}
+        onSelectPage={updateCurrentPageIndex}
+        onOpenPages={choosePages}
+      />
+      <div className="flex min-w-0 flex-1 flex-col">
       {/* A page change is otherwise silent for a screen reader: the buttons keep
           focus and the new page is an image. Announced when it changes. */}
       <p role="status" className="sr-only">
@@ -1960,10 +1993,11 @@ export function DocumentChatWorkspace({ initialDocumentId }: DocumentChatWorkspa
 
       {/* The frame: product, document and page on the left; the page's one job on the right. */}
       <header inert={pendingUpload ? true : undefined} className="flex h-12 flex-none items-center gap-3 px-4">
-        <Mark />
-        <span className="hidden text-sm font-semibold sm:inline">ArchAI</span>
-        <span aria-hidden="true" className="hidden h-5 w-px bg-line sm:block" />
-        <h1 className="min-w-0 truncate text-base font-semibold">{currentDocument ? currentDocument.name : "Manuscript workspace"}</h1>
+        {/* On a phone the product is named here; from 768px the sidebar names it. */}
+        <Mark className="md:hidden" />
+        <span className="hidden font-text text-lg leading-none sm:inline md:hidden">ArchAI</span>
+        <span aria-hidden="true" className="hidden h-5 w-px bg-line sm:block md:hidden" />
+        <h1 className="min-w-0 truncate font-text text-xl leading-none">{currentDocument ? currentDocument.name : "Manuscript workspace"}</h1>
         {documents.length > 1 ? (
           <select
             aria-label="Switch document"
@@ -1982,7 +2016,8 @@ export function DocumentChatWorkspace({ initialDocumentId }: DocumentChatWorkspa
 
         <div className="ml-auto flex flex-none items-center gap-2">
           {pageNav ? <div className="hidden sm:block">{pageNav}</div> : null}
-          <Button variant="secondary" data-open-pages onClick={choosePages}>
+          {/* From 768px "Open pages" is in the sidebar. */}
+          <Button variant="secondary" data-open-pages onClick={choosePages} className="md:hidden">
             <Icon name="upload" /> <span className="hidden sm:inline">Open pages</span>
             <span className="sr-only sm:hidden">Open pages</span>
           </Button>
@@ -1998,35 +2033,7 @@ export function DocumentChatWorkspace({ initialDocumentId }: DocumentChatWorkspa
         <BackendStatusBanner recheckAfter={modelsAnswered} />
       </div>
 
-      <div inert={pendingUpload ? true : undefined} className="flex min-h-0 flex-1 flex-col gap-3 px-2 pb-2 md:flex-row">
-        {/* Pages of the document, on the frame. */}
-        {currentDocument && pageCount > 1 ? (
-          <nav aria-label="Pages" className="hidden w-[76px] flex-none overflow-y-auto md:block">
-            <ol className="flex flex-col gap-2 px-1 py-1">
-              {currentDocument.pages.map((page, index) => {
-                const selected = index === currentPageIndex;
-                return (
-                  <li key={page.id}>
-                    <button
-                      type="button"
-                      aria-label={`Page ${index + 1}: ${page.name}`}
-                      aria-current={selected ? "page" : undefined}
-                      onClick={() => updateCurrentPageIndex(index)}
-                      className={`block w-full overflow-hidden rounded-md bg-sheet outline-none focus-visible:ring-2 focus-visible:ring-brand ${
-                        selected ? "ring-2 ring-ink" : "ring-1 ring-line hover:ring-control"
-                      }`}
-                    >
-                      {/* eslint-disable-next-line @next/next/no-img-element -- a local data URL thumbnail */}
-                      <img src={page.dataUrl} alt="" className="h-[84px] w-full object-cover object-top" />
-                    </button>
-                    <p className={`mt-0.5 text-center text-xs tabular-nums ${selected ? "text-ink" : "text-ink-muted"}`}>{index + 1}</p>
-                  </li>
-                );
-              })}
-            </ol>
-          </nav>
-        ) : null}
-
+      <div inert={pendingUpload ? true : undefined} className="flex min-h-0 flex-1 flex-col gap-3 px-2 pb-2 md:flex-row md:pl-3">
         {/* The page, on a well one step darker than the frame. */}
         <div id="pane-page" role="group" aria-label="Page" className={`min-h-0 min-w-0 flex-1 ${pane === "page" ? "flex" : "hidden"} flex-col md:flex`}>
           <div className="relative min-h-0 flex-1">
@@ -2074,7 +2081,7 @@ export function DocumentChatWorkspace({ initialDocumentId }: DocumentChatWorkspa
 
         {/* The work: the page's text, and beside it questions, names and steps. */}
         <div
-          className={`order-first flex min-h-0 min-w-0 flex-col rounded-2xl border border-line bg-sheet md:order-none md:w-[440px] md:flex-none xl:w-[780px] ${
+          className={`order-first flex min-h-0 min-w-0 flex-col rounded-2xl border border-line bg-sheet md:order-none md:w-[440px] md:flex-none xl:w-[700px] 2xl:w-[780px] ${
             pane === "page" ? "flex-none md:flex-none" : "flex-1 md:flex-none"
           }`}
         >
@@ -2082,7 +2089,7 @@ export function DocumentChatWorkspace({ initialDocumentId }: DocumentChatWorkspa
             role="tablist"
             aria-label="Workspace"
             onKeyDown={onTabKey}
-            className="flex flex-none gap-5 overflow-x-auto border-b border-line px-6 [scrollbar-width:none] xl:hidden"
+            className="flex flex-none gap-5 overflow-x-auto border-b border-line px-6 [scrollbar-width:none] md:hidden"
           >
             {tabs.map((tab) => tabButton(tab, pane === tab.id, "all"))}
           </div>
@@ -2108,13 +2115,10 @@ export function DocumentChatWorkspace({ initialDocumentId }: DocumentChatWorkspa
               />
             </div>
             <div
-              className={`min-h-0 min-w-0 flex-1 flex-col xl:flex xl:w-[360px] xl:flex-none xl:border-l xl:border-line ${
+              className={`min-h-0 min-w-0 flex-1 flex-col xl:flex xl:w-[340px] xl:flex-none xl:border-l xl:border-line 2xl:w-[360px] ${
                 pane === "ask" || pane === "names" || pane === "run" || pane === "about" ? "flex" : "hidden"
               }`}
             >
-              <div role="tablist" aria-label="Page panels" onKeyDown={onTabKey} className="hidden flex-none gap-5 border-b border-line px-6 xl:flex">
-                {tabs.filter((tab) => !tab.only).map((tab) => tabButton(tab, panel === tab.id, "side"))}
-              </div>
               <div id="pane-panel" role="tabpanel" aria-label={tabs.find((tab) => tab.id === panel)?.label} className="min-h-0 flex-1 overflow-y-auto">
                 {panel === "ask" ? (
                   <ChatPanel
@@ -2182,6 +2186,7 @@ export function DocumentChatWorkspace({ initialDocumentId }: DocumentChatWorkspa
             </div>
           </div>
         </div>
+      </div>
       </div>
 
       {pendingUpload ? (

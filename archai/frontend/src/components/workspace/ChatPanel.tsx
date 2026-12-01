@@ -337,20 +337,20 @@ export function ChatPanel({
       >
         {!messages.length ? (
           <div>
-            <p className="text-sm">Ask about this page.</p>
-            <p className="mt-1 text-sm text-ink-muted">
+            <p className="font-text text-2xl leading-tight first-letter:text-rubric">Ask about this page.</p>
+            <p className="mt-2 text-sm text-ink-muted">
               {hasTranscription
                 ? "Answers are drawn from the page's transcription and say so when the page does not hold the answer."
                 : "Read the page first: without its transcription, answers cannot be grounded in the page."}
             </p>
             {!disabledReason ? (
-              <ul className="mt-4 space-y-1.5">
+              <ul className="mt-5 flex flex-col items-start gap-2">
                 {SUGGESTIONS.map((suggestion) => (
                   <li key={suggestion}>
                     <button
                       type="button"
                       onClick={() => onInput(suggestion)}
-                      className="w-full rounded-md border border-line px-3 py-2 text-left text-sm outline-none hover:bg-well focus-visible:ring-2 focus-visible:ring-brand"
+                      className="rounded-full border border-line bg-sheet px-3.5 py-1.5 text-left text-sm outline-none hover:border-control hover:bg-well focus-visible:ring-2 focus-visible:ring-brand"
                     >
                       {suggestion}
                     </button>
@@ -360,19 +360,25 @@ export function ChatPanel({
             ) : null}
           </div>
         ) : (
-          <ol className="flex flex-col gap-4">
+          <ol className="flex flex-col gap-5">
             {messages.map((message) => {
               const mine = message.role === "user";
               return (
-                <li key={message.id} className={mine ? "ml-8" : ""}>
-                  <p className="mb-1 text-xs text-ink-muted">{mine ? "You" : "ArchAI"}</p>
+                <li key={message.id} className={mine ? "ml-10" : ""}>
+                  <p className={`mb-1 text-xs text-ink-muted ${mine ? "text-right" : ""}`}>{mine ? "You" : "ArchAI"}</p>
+                  {/* A question is a bubble on the reader's side; an answer is set on the
+                      sheet itself, in the manuscript face, as a page of text is. */}
                   <div
-                    className={`rounded-lg px-3 py-2 text-sm leading-6 ${
-                      mine ? "bg-well" : message.failed ? "border border-negative/40" : "border border-line"
+                    className={`text-sm leading-6 ${
+                      mine ? "rounded-2xl rounded-br-md bg-well px-4 py-2.5" : message.failed ? "rounded-xl border border-negative/40 px-3 py-2" : ""
                     }`}
                   >
                     {message.content ? (
-                      <p className={`whitespace-pre-wrap break-words ${message.failed ? "text-negative" : ""}`}>
+                      <p
+                        className={`whitespace-pre-wrap break-words ${
+                          message.failed ? "text-negative" : mine ? "" : "font-text text-[17px] leading-7"
+                        }`}
+                      >
                         {!mine && !message.failed && message.sources?.length ? (
                           <CitedAnswer text={message.content} sources={message.sources} citations={message.citations ?? []} {...citation} />
                         ) : !mine && !message.failed ? (
@@ -416,12 +422,14 @@ export function ChatPanel({
         {announcement}
       </p>
 
-      <div className="border-t border-rule px-6 py-4">
+      <div className="px-4 pb-4 pt-2">
         {error ? (
           <p role="alert" className="mb-2 text-sm text-negative">
             {error}
           </p>
         ) : null}
+        {/* One field, as a conversation has: the question, and under it what can be done with it. */}
+        <div className="rounded-3xl border border-field bg-sheet focus-within:ring-2 focus-within:ring-brand has-[textarea:disabled]:bg-well has-[textarea:read-only]:bg-well">
         <label htmlFor="ask-input" className="sr-only">
           Question about this page
         </label>
@@ -437,26 +445,34 @@ export function ChatPanel({
               }
             }
           }}
-          rows={3}
+          rows={2}
           placeholder={disabledReason ?? "Ask a question about this page"}
           // Read-only, not disabled, while a question is sent: a disabled field
           // loses focus, and a keyboard user who pressed Enter was left on the
           // document body until the answer came.
           disabled={Boolean(disabledReason)}
           readOnly={sending}
-          className="w-full resize-none rounded-md border border-field bg-sheet px-3 py-2 text-sm outline-none placeholder:text-ink-muted focus-visible:ring-2 focus-visible:ring-brand disabled:bg-well read-only:bg-well"
+          className="block w-full resize-none bg-transparent px-4 pb-1 pt-3 text-sm outline-none placeholder:text-ink-muted"
         />
-        <div className="mt-2 flex items-center justify-between gap-2">
+        <div className="flex items-center justify-between gap-2 px-2 pb-2">
           <Button variant="quiet" onClick={onClear} disabled={!messages.length || sending}>
             Clear conversation
           </Button>
           <div className="flex items-center gap-2">
             {/* Not a live region: the wait is said once, with the failure; this counts down for the eye. */}
             {waitNote ? <span className="text-xs tabular-nums text-ink-muted">{waitNote}</span> : null}
-            <Button variant="primary" onClick={onSend} disabled={Boolean(disabledReason) || sending || askHeld || !input.trim()}>
-              {asking ? "Asking" : "Ask"} <Icon name="send" />
+            <Button
+              variant="primary"
+              onClick={onSend}
+              disabled={Boolean(disabledReason) || sending || askHeld || !input.trim()}
+              className="h-9 w-9 rounded-full px-0"
+              aria-label={asking ? "Asking" : "Ask"}
+              title={asking ? "Asking" : "Ask"}
+            >
+              <Icon name="arrow-up" />
             </Button>
           </div>
+        </div>
         </div>
       </div>
     </div>
