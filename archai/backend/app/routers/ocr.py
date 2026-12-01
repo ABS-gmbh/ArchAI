@@ -66,11 +66,13 @@ from app.schemas.agents_ocr import (
 )
 from app.config import settings as _app_settings
 from app.services.glm_ollama_ocr import (
+    GlmOcrSwitchedOff,
     GlmOllamaOcrError,
     GlmOllamaOcrResult,
     build_glm_ocr_prompt,
     run_glm_ollama_ocr,
 )
+from app.services.glm_ollama_ocr import switched_off as glm_switched_off
 from app.services.ocr_test_fixtures import get_test_ocr_fixture, get_test_ocr_override
 from app.services.saia_client import SaiaConfigError
 from app.services.lexicon_trust import best_fit_plausibility as _lexical_plausibility
@@ -1138,6 +1140,8 @@ async def ocr_saia(payload: SaiaOCRRequest) -> SaiaOCRResponse:
 
 def _glm_failure(exc: GlmOllamaOcrError) -> HTTPException:
     """502 for a GLM-OCR failure; its text names the Ollama host, so it goes to the log."""
+    if isinstance(exc, GlmOcrSwitchedOff):
+        return HTTPException(status_code=503, detail="GLM-OCR is not available on this server.")
     _LOGGER.warning("GLM-OCR failed: %s", exc)
     return HTTPException(
         status_code=502,
@@ -1158,6 +1162,25 @@ def _trace_failure(run_id: str, exc: BaseException) -> HTTPException:
         status_code=500,
         detail={"run_id": run_id, "error": "The OCR run failed on the server. The details are in the server log."},
     )
+
+
+def _no_second_reader(fallback_warnings: list[str]) -> HTTPException:
+    """What a reader is told when the segmented engine did not read the page and GLM-OCR is switched off.
+
+    The page used to go to GLM-OCR in each of these cases. On a server that
+    leaves GLM-OCR out (an empty GLMOCR_OLLAMA_HOST) there is no second
+    reader, and the reason the first one gave is the answer.
+    """
+    reason = fallback_warnings[-1].removeprefix("OCR_ENGINE_FALLBACK:") if fallback_warnings else ""
+    if reason in {"no_text_regions", "no_text"}:
+        return HTTPException(status_code=422, detail="No text was found on this page.")
+    if reason == "segmented_not_installed":
+        return HTTPException(status_code=503, detail="This server cannot read pages: its page reader is not installed.")
+    if reason.startswith("segmented_failed"):
+        return HTTPException(
+            status_code=502, detail="The page could not be read: the page reader failed on it. The details are in the server log."
+        )
+    return HTTPException(status_code=503, detail="GLM-OCR is not available on this server.")
 
 
 class _SegmentedPageUnread(Exception):
@@ -1493,6 +1516,8 @@ async def _extract_full_page(
             public_failure("The segmented engine", exc, logger=_LOGGER)
             fallback_warnings.append(f"OCR_ENGINE_FALLBACK:segmented_failed:{type(exc).__name__}")
     if response is None:
+        if fixture is None and glm_switched_off() and get_test_ocr_override(image_bytes) is None:
+            raise _no_second_reader(fallback_warnings)
         response = await _run_glm_full_page(payload, image_bytes)
         ocr_backend = "glmocr"
         if fallback_warnings:

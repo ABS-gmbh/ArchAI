@@ -50,6 +50,23 @@ class GlmOllamaOcrError(RuntimeError):
     """Raised when GLM OCR via Ollama cannot produce a usable transcription."""
 
 
+class GlmOcrSwitchedOff(GlmOllamaOcrError):
+    """GLM-OCR is switched off on this server: GLMOCR_OLLAMA_HOST is empty."""
+
+
+def switched_off() -> bool:
+    """Whether this server runs without GLM-OCR: an empty GLMOCR_OLLAMA_HOST.
+
+    A server may leave GLM-OCR out on purpose: pages are then read by the
+    segmented engine only. On the reference pages GLM-OCR through Ollama
+    0.40.6 repeated its text until the token limit (2026-11-24, 252% to
+    1350% character error), so a deployment has reason to. An empty host
+    used to mean "localhost:11434": a server without Ollama tried it for
+    every fallback, and health reported the missing Ollama as a fault.
+    """
+    return not str(settings.glmocr_ollama_host or "").strip()
+
+
 @dataclass(frozen=True)
 class PreparedOcrImage:
     name: str
@@ -610,6 +627,8 @@ def run_glm_ollama_ocr(
     retries: int | None = None,
     max_payload_bytes: int | None = None,
 ) -> GlmOllamaOcrResult:
+    if not str(host or "").strip() and switched_off():
+        raise GlmOcrSwitchedOff("GLM-OCR is switched off on this server (GLMOCR_OLLAMA_HOST is empty).")
     started_at = time.perf_counter()
     selected_model = str(model or settings.glmocr_ollama_model or "glm-ocr:latest").strip() or "glm-ocr:latest"
     selected_host = str(host or settings.glmocr_ollama_host or "http://localhost:11434").strip() or "http://localhost:11434"

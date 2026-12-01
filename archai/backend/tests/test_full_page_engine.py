@@ -377,6 +377,67 @@ def test_without_the_layout_models_a_read_goes_to_glm_ocr_without_trying(
     assert not [record for record in caplog.records if record.exc_info]
 
 
+# ------------------------------------------ a server that leaves GLM-OCR out --
+
+
+@pytest.fixture
+def glm_off(monkeypatch: pytest.MonkeyPatch) -> None:
+    """GLMOCR_OLLAMA_HOST is empty: this server has no second reader."""
+    monkeypatch.setattr(ocr_router._app_settings, "glmocr_ollama_host", "")
+
+
+def test_with_glm_ocr_switched_off_a_page_is_still_read_line_by_line(
+    route: dict[str, Any], monkeypatch: pytest.MonkeyPatch, glm_off: None
+) -> None:
+    monkeypatch.setattr(ocr_router, "_segment_page", lambda _data: _coco(COLUMN, _line(150)))
+    route["agent"] = _LineAgent()
+    result = _extract()
+    assert result.ocr_engine != "glmocr"
+    assert route["glm_calls"] == 0
+
+
+@pytest.mark.parametrize(
+    ("why", "status", "says"),
+    [
+        ("not_installed", 503, "This server cannot read pages: its page reader is not installed."),
+        ("no_text", 422, "No text was found on this page."),
+        ("failed", 502, "The page could not be read: the page reader failed on it. The details are in the server log."),
+    ],
+)
+def test_with_glm_ocr_switched_off_an_unread_page_is_said_plainly_and_glm_is_not_tried(
+    why: str, status: int, says: str, route: dict[str, Any], monkeypatch: pytest.MonkeyPatch, glm_off: None
+) -> None:
+    """The page went to GLM-OCR in each case; a server without it tried localhost:11434 and
+    answered "GLM-OCR (Ollama) could not read the page" whatever the reason (2026-12-01)."""
+    from fastapi import HTTPException
+
+    if why == "not_installed":
+        monkeypatch.setattr(ocr_router, "missing_layout", lambda: ["the ultralytics package"])
+    elif why == "no_text":
+        monkeypatch.setattr(ocr_router, "_segment_page", lambda _data: _coco(COLUMN, _line(150)))
+        route["agent"] = _LineAgent(reads=False)
+    else:
+        def broken(_data: bytes) -> dict[str, Any]:
+            raise RuntimeError("layout model crashed")
+
+        monkeypatch.setattr(ocr_router, "_segment_page", broken)
+    with pytest.raises(HTTPException) as refused:
+        _extract()
+    assert (refused.value.status_code, refused.value.detail) == (status, says)
+    assert route["glm_calls"] == 0
+
+
+def test_with_glm_ocr_switched_off_asking_for_it_by_name_says_it_is_not_there(
+    route: dict[str, Any], glm_off: None
+) -> None:
+    from fastapi import HTTPException
+
+    with pytest.raises(HTTPException) as refused:
+        _extract(ocr_backend="glmocr")
+    assert (refused.value.status_code, refused.value.detail) == (503, "GLM-OCR is not available on this server.")
+    assert route["glm_calls"] == 0
+
+
 def test_a_page_the_recogniser_reads_as_nothing_goes_to_glm_ocr(
     route: dict[str, Any], monkeypatch: pytest.MonkeyPatch
 ) -> None:

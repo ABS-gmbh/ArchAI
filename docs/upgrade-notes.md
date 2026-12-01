@@ -48,6 +48,12 @@ These behave differently from the first start:
   the provider, 2026-11-25, thinking off). It needs `CHAT_DISABLE_THINKING`
   left on: with thinking it starts after about 20 s. A `.env` that names the
   old model keeps it; remove the line to get the new one.
+- **An empty `GLMOCR_OLLAMA_HOST` switches GLM-OCR off.** It used to mean
+  `http://localhost:11434`. Now a server with `GLMOCR_OLLAMA_HOST=` reads
+  pages with the segmented engine only, answers a page that engine cannot
+  read with the reason instead of trying Ollama, and reports no fault for
+  Ollama in `/api/health`. If your `.env` has the line empty and you do use
+  Ollama on the same machine, write the address out or remove the line.
 - **Translations use the chat model.** `TRANSLATION_MODEL` now defaults to
   empty, which means `CHAT_RAG_MODEL` translates. Its former default,
   `llama-3.3-70b-instruct`, is no longer offered by the provider, and with it
