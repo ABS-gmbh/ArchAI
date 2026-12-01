@@ -20,7 +20,7 @@ export interface StreamVerification {
 
 export type ChatStreamEvent =
   | { type: "delta"; delta: string }
-  | { type: "answer"; text: string; model?: string; retrieval?: unknown; checking?: boolean; sources?: unknown }
+  | { type: "answer"; text: string; model?: string; retrieval?: unknown; checking?: boolean; sources?: unknown; citations?: unknown }
   | { type: "verification"; verification: StreamVerification | null; retrieval?: unknown }
   | {
       type: "done";
@@ -31,6 +31,7 @@ export type ChatStreamEvent =
       verification?: StreamVerification | null;
       retrieval?: unknown;
       sources?: unknown;
+      citations?: unknown;
     }
   | { type: "error"; error?: string; retry_after_seconds?: number };
 
@@ -43,6 +44,8 @@ export interface ChatStreamState {
   retrieval?: unknown;
   /** What each [n] label stands for, from "answer" or "done", unparsed. */
   sources?: unknown;
+  /** Which lines each citation points at, from "answer" or "done", unparsed. */
+  citations?: unknown;
   stageMetadata?: unknown;
   inspection?: unknown;
   /** The answer event announced a check. */
@@ -79,6 +82,7 @@ export function applyStreamEvent(state: ChatStreamState, event: ChatStreamEvent)
           model: event.model ?? state.model,
           retrieval: event.retrieval ?? state.retrieval,
           sources: event.sources ?? state.sources,
+          citations: event.citations ?? state.citations,
           checkAnnounced: Boolean(event.checking),
           checking: Boolean(event.checking),
         },
@@ -102,6 +106,7 @@ export function applyStreamEvent(state: ChatStreamState, event: ChatStreamEvent)
           verification: event.verification ?? state.verification,
           retrieval: event.retrieval ?? state.retrieval,
           sources: event.sources ?? state.sources,
+          citations: event.citations ?? state.citations,
           checking: false,
           finished: true,
         },

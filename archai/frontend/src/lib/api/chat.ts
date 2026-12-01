@@ -60,10 +60,23 @@ export interface ChatSource {
   cited?: boolean;
 }
 
+/**
+ * One label an answer cites, in the order the labels appear in it. `lines`,
+ * pairs of first and last page line (1-based), when the words the answer
+ * quotes say which lines of the label's block are meant; without it the
+ * citation stands for the whole block.
+ */
+export interface ChatCitation {
+  label: string;
+  lines?: [number, number][];
+}
+
 export interface ChatCompletionResult {
   text: string;
   /** What each [n] label of the answer stands for, as the backend sent it; components/workspace/citations.ts parses it. */
   sources?: unknown;
+  /** Which lines each citation points at, as the backend sent it; components/workspace/citations.ts parses it. */
+  citations?: unknown;
   /** The stream closed before its final event: `text` is only the part that arrived. */
   incomplete?: boolean;
   /** How the answer's check ended (chatStream.ts checkOutcome); streamed answers only. */
@@ -184,6 +197,7 @@ export async function createChatCompletion(
     verification: state.verification as ChatCompletionResult["verification"],
     retrieval: state.retrieval as ChatCompletionResult["retrieval"],
     sources: state.sources,
+    citations: state.citations,
     // A stream that ends without "done" was cut off (proxy timeout, dropped
     // connection): what arrived may not be the whole answer.
     incomplete: !state.finished && state.answer === null,

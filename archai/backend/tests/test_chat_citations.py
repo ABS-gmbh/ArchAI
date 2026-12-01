@@ -111,3 +111,19 @@ def test_the_answer_comes_apart_from_its_appendices(monkeypatch: pytest.MonkeyPa
     monkeypatch.setattr("app.services.rag_store.retrieve_chunks", lambda *a, **k: RetrievalResult(HITS[:1], mode="lexical", notes=["dense ranking unavailable"]))
     done = list(chat_ai.stream_chat_completion(messages=[{"role": "user", "content": "Who?"}], context={"ocr_run_id": "run-1"}))[-1]
     assert done["answer"] == "Sages hom." and "[Retrieval]" in done["text"]
+
+
+def test_the_answer_says_which_lines_each_citation_points_at(monkeypatch: pytest.MonkeyPatch) -> None:
+    """[1] stands for lines 3 to 4; the answer quotes line 4, so that is where its citation points."""
+    said = 'The king was of "grant valor" [1].'
+    _setup(monkeypatch, _FakeClient(["meta-llama-3.1-8b-instruct"], completion_text=said))
+    result = chat_ai.create_chat_completion(messages=[{"role": "user", "content": "Who?"}], context={"ocr_run_id": "run-1"})
+    assert result["citations"] == [{"label": "1", "lines": [[4, 4]]}]
+    _setup(monkeypatch, _FakeStreamClient(["meta-llama-3.1-8b-instruct"], deltas=['The king was of "grant ', 'valor" [1].']))
+    events = list(chat_ai.stream_chat_completion(messages=[{"role": "user", "content": "Who?"}], context={"ocr_run_id": "run-1"}))
+    answer = next(event for event in events if event["type"] == "answer")
+    assert answer["citations"] == events[-1]["citations"] == [{"label": "1", "lines": [[4, 4]]}]
+    # Nothing quoted: the citation keeps its block, and says so by having no lines of its own.
+    _setup(monkeypatch, _FakeClient(["meta-llama-3.1-8b-instruct"], completion_text="A wise man [1]."))
+    plain = chat_ai.create_chat_completion(messages=[{"role": "user", "content": "Who?"}], context={"ocr_run_id": "run-1"})
+    assert plain["citations"] == [{"label": "1"}]
