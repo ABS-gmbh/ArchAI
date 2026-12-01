@@ -249,9 +249,18 @@ class Settings(BaseSettings):
     saia_base_url: str = "https://chat-ai.academiccloud.de/v1"
     saia_timeout_seconds: int = 120
     saia_models_cache_ttl_seconds: int = 300
-    saia_label_analysis_model: str = "qwen3-vl-30b-a3b-instruct"
-    label_visual_model: str = "qwen3-vl-30b-a3b-instruct"
-    label_visual_fallback_model: str = "internvl3.5-30b-a3b"
+    # Label analysis reads an image: models the provider documents as taking
+    # images, and that answered an image question through this API
+    # (2026-11-25: qwen3.5-397b-a17b in 1.3 s with thinking off; gemma-4-31b-it
+    # gave the most faithful reading of the test page, more slowly, and is of
+    # another family, which is what a fallback is for). gemma-4-31b-it is also
+    # what label analysis already fell back to when its configured models were
+    # not offered. qwen3-vl-30b-a3b-instruct and internvl3.5-30b-a3b, the
+    # earlier defaults, are no longer offered. Chosen from the provider's
+    # documentation and that one-page probe, not from a measured comparison.
+    saia_label_analysis_model: str = "qwen3.5-397b-a17b"
+    label_visual_model: str = "qwen3.5-397b-a17b"
+    label_visual_fallback_model: str = "gemma-4-31b-it"
     saia_ocr_model_preferences: str = ""
     saia_ocr_model_prefs: str = ""
     saia_ocr_models: str = ""
@@ -361,7 +370,12 @@ class Settings(BaseSettings):
 
     # Paleography verification
     paleography_verification_enabled: bool = True
-    paleography_verification_model: str = "qwen3-235b-a22b"
+    # A second, fast model checks the answer; it must not be the model that
+    # answered. deepseek-v4.1-flash-1017 sent its first token after 0.2 s with
+    # thinking off (2026-11-25) and is what the check already fell back to,
+    # since qwen3-235b-a22b, the earlier default, is no longer offered. How
+    # many wrong answers it catches has not been measured.
+    paleography_verification_model: str = "deepseek-v4.1-flash-1017"
     paleography_verification_temperature: float = 0.0
     paleography_verification_max_tokens: int = 900
     # Per request; the OpenAI client retries twice, so a stalled verifier holds

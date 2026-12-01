@@ -19,7 +19,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import pytest
 
 from app.config import settings
-from app.services import chat_ai, provider_key, saia_client, setup_notices
+from app.services import chat_ai, model_router, provider_key, saia_client, setup_notices
 
 KEY = "k" * 32
 # What the provider lists today (2026-11-25).
@@ -76,6 +76,9 @@ def provider(monkeypatch: pytest.MonkeyPatch) -> Iterator[type[_Provider]]:
     # user's installation (since then TRANSLATION_MODEL defaults to empty: the
     # chat model translates).
     monkeypatch.setattr(settings, "translation_model", "llama-3.3-70b-instruct")
+    # And the answer check's earlier default, which the provider no longer offers
+    # either (the default is deepseek-v4.1-flash-1017 since 2026-12-01).
+    monkeypatch.setattr(settings, "paleography_verification_model", "qwen3-235b-a22b")
     provider_key.reset()
     setup_notices.reset()
     # The label agent and the SAIA model list are cached per process; they must reach this stand-in.
@@ -167,13 +170,13 @@ def test_nothing_is_said_before_the_provider_has_listed_its_models(provider: typ
 
 
 def test_the_model_list_marks_each_configured_model_not_offered(provider: type[_Provider]) -> None:
+    # (the label models' defaults moved to models the provider offers on 2026-11-25)
     listed = chat_ai.list_available_models()
     assert listed["provider"] == "ok"
+    # The label models' defaults are offered since 2026-11-25 (qwen3.5-397b-a17b, gemma-4-31b-it).
     assert listed["not_offered"] == {
         "translation_model": "llama-3.3-70b-instruct",
-        "label_visual_model": "qwen3-vl-30b-a3b-instruct",
-        "label_visual_fallback_model": "internvl3.5-30b-a3b",
-        "verifier_model": "qwen3-235b-a22b",  # PALEOGRAPHY_VERIFICATION_MODEL's default, not listed either
+        "verifier_model": "qwen3-235b-a22b",  # set by the fixture: the earlier default, not listed either
     }
 
 
@@ -183,12 +186,8 @@ def test_health_names_each_task_whose_model_is_not_offered(provider: type[_Provi
     check = _health_task_models()
     assert check["ok"] is False
     assert TRANSLATION_SENTENCE in check["detail"]
-    assert "LABEL_VISUAL_MODEL" in check["detail"]
+    assert "LABEL_VISUAL_MODEL" not in check["detail"]  # offered since 2026-11-25
     assert "PALEOGRAPHY_VERIFICATION_MODEL" in check["detail"]
-    assert (
-        "The configured label-analysis model is not offered by the provider; label analysis uses "
-        "gemma-4-31b-it instead. Set LABEL_VISUAL_MODEL to one of the provider's models."
-    ) in check["detail"]
     assert "Set PALEOGRAPHY_VERIFICATION_MODEL to one of the provider's models." in check["detail"]
     assert "CHAT_RAG_MODEL" not in check["detail"]  # the chat model is offered
     assert sum(1 for model in provider.asked) == gets_before
@@ -222,10 +221,16 @@ def _png_b64() -> str:
     return base64.b64encode(buf.getvalue()).decode()
 
 
-def test_label_analysis_falls_back_and_the_log_says_so_once(provider: type[_Provider], caplog: pytest.LogCaptureFixture) -> None:
+def test_label_analysis_falls_back_and_the_log_says_so_once(
+    provider: type[_Provider], caplog: pytest.LogCaptureFixture, monkeypatch: pytest.MonkeyPatch
+) -> None:
     from fastapi.testclient import TestClient
 
     import app.main as main
+
+    # The earlier defaults, which the provider no longer offers.
+    monkeypatch.setattr(settings, "label_visual_model", "qwen3-vl-30b-a3b-instruct")
+    monkeypatch.setattr(settings, "label_visual_fallback_model", "internvl3.5-30b-a3b")
 
     client = TestClient(main.app)
     body = {
@@ -292,7 +297,7 @@ def test_the_verifier_falls_back_to_a_second_fast_model_not_the_one_that_answere
     provider: type[_Provider], caplog: pytest.LogCaptureFixture
 ) -> None:
     provider.content = VERDICT
-    assert settings.paleography_verification_model == "qwen3-235b-a22b"  # the default, not offered
+    assert settings.paleography_verification_model == "qwen3-235b-a22b"  # the earlier default, not offered
     with caplog.at_level(logging.WARNING):
         verification = _verify(settings.chat_rag_model)
         _verify(settings.chat_rag_model)
@@ -394,8 +399,12 @@ def test_the_workspace_is_told_which_offered_models_take_images(provider: type[_
     assert "mistral-large-4-1t-a52b" not in listed["vision_models"]
 
 
-def test_label_analysis_now_falls_back_to_a_model_its_test_calls_vision_capable() -> None:
+def test_label_analysis_now_falls_back_to_a_model_its_test_calls_vision_capable(monkeypatch: pytest.MonkeyPatch) -> None:
     from app.agents.label_analysis_agent import label_retry_model
+
+    # With the earlier defaults, which the provider no longer offers.
+    monkeypatch.setattr(settings, "label_visual_model", "qwen3-vl-30b-a3b-instruct")
+    monkeypatch.setattr(settings, "label_visual_fallback_model", "internvl3.5-30b-a3b")
 
     # Today's catalogue, read in order: the first listed that the shared test accepts.
     assert label_retry_model("qwen3-vl-30b-a3b-instruct", OFFERED, prefer_vision=True) == "gemma-4-31b-it"
@@ -476,3 +485,35 @@ def test_what_a_model_is_for() -> None:
     assert model_kind("qwen3-coder-next") == "code"
     assert model_kind("qwen3-omni-30b-a3b-instruct") == "audio_image"
     assert [model_kind(m) for m in ("qwen3.5-397b-a17b", "glm-5.3", "eurollm-22b-instruct-2512", "deepseek-v4-flash-0731")] == ["chat"] * 4
+
+
+def test_the_default_models_of_every_task_are_ones_the_provider_offers() -> None:
+    """Three defaults named models the provider had stopped offering (label analysis, its fallback,
+    the answer check): a fresh installation's health reported a fault, and each use cost a refused
+    call before a fallback (seen on a deployment, 2026-12-01)."""
+    from app.config import Settings
+
+    defaults = {
+        name: Settings.model_fields[name].default
+        for name in (
+            "chat_rag_model", "archai_chat_ai_model", "saia_label_analysis_model", "label_visual_model",
+            "label_visual_fallback_model", "paleography_verification_model",
+        )
+    }
+    assert {name: model for name, model in defaults.items() if model not in OFFERED} == {}
+    # Two models: the one that checks is not the one that answers.
+    assert defaults["paleography_verification_model"] != defaults["chat_rag_model"]
+    assert model_router.is_vision_model(defaults["label_visual_model"])
+    assert model_router.is_vision_model(defaults["label_visual_fallback_model"])
+
+
+def test_the_second_model_for_checking_is_fast_and_one_that_answers_questions() -> None:
+    answering = "qwen3.5-397b-a17b"
+    assert model_router.second_model_for_checking(answering, OFFERED) == "deepseek-v4.1-flash-1017"
+    # glm-5.3-flash ignores the thinking-off switch (13 s to start, 2026-11-25): no longer a fast choice.
+    assert "glm-5.3-flash" not in model_router.FAST_VERIFIER_MODELS
+    # Without a fast one: never an embedding or code model, and one that can be told not to think first.
+    rest = ["multilingual-e5-large-instruct", "qwen3-coder-next", "glm-5.3", "mistral-large-4-1t-a52b", "qwen3.8-27b", answering]
+    assert model_router.second_model_for_checking(answering, rest) == "qwen3.8-27b"
+    assert model_router.second_model_for_checking(answering, rest[:4] + [answering]) == "glm-5.3"  # only thinkers left
+    assert model_router.second_model_for_checking(answering, rest[:2] + [answering]) is None

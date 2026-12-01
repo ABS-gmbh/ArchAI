@@ -96,9 +96,9 @@ const DEFAULT_TASK_MODELS = {
   ocr_model: "glm-ocr:latest",
   chat_rag_model: DEFAULT_CHAT_MODEL_ID,
   translation_model: DEFAULT_CHAT_MODEL_ID,
-  label_visual_model: "qwen3-vl-30b-a3b-instruct",
-  label_visual_fallback_model: "internvl3.5-30b-a3b",
-  verifier_model: "qwen3-235b-a22b",
+  label_visual_model: "qwen3.5-397b-a17b",
+  label_visual_fallback_model: "gemma-4-31b-it",
+  verifier_model: "deepseek-v4.1-flash-1017",
   embedding_model: "multilingual-e5-large-instruct",
 };
 const SEGMENTATION_LABEL_VOCAB = [

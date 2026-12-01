@@ -242,3 +242,36 @@ def test_the_reader_is_advised_only_what_they_can_do_and_the_log_says_the_rest(
     assert THINKING_ONLY_SENTENCE.endswith("gave no answer. Ask again.") and "choose" not in THINKING_ONLY_SENTENCE
     logged = " ".join(record.getMessage() for record in caplog.records)
     assert "set CHAT_RAG_MODEL" in logged
+
+
+def test_the_label_defaults_are_models_whose_thinking_is_off() -> None:
+    from app.config import Settings
+
+    for field in ("label_visual_model", "label_visual_fallback_model", "saia_label_analysis_model"):
+        default = Settings.model_fields[field].default
+        assert provider_thinking.applies(default), field
+        assert not provider_thinking.thinks_regardless(default), field
+
+
+def test_label_fallback_never_takes_a_model_that_thinks_regardless(monkeypatch: pytest.MonkeyPatch) -> None:
+    import httpx
+    import openai
+
+    from app.agents import label_analysis_agent
+
+    monkeypatch.setattr(label_analysis_agent, "is_vision_model", lambda model: True)
+    monkeypatch.setattr(settings, "label_visual_model", "unoffered-vl")
+    monkeypatch.setattr(settings, "label_visual_fallback_model", "also-unoffered-vl")
+    offered = ["glm-5.3", "mistral-large-4-1t-a52b", "refuses-the-switch-vl", "qwen3.6-35b-a3b"]
+
+    # One more model refuses the switch with 400, and is remembered.
+    def create(**kwargs: Any) -> Any:
+        if "extra_body" in kwargs:
+            request = httpx.Request("POST", "https://provider.invalid/v1/chat/completions")
+            raise openai.BadRequestError("chat_template is not supported", response=httpx.Response(400, request=request), body=None)
+        return SimpleNamespace(choices=[])
+
+    provider_thinking.create(create, model="refuses-the-switch-vl", messages=MESSAGES)
+    picked = label_analysis_agent.label_retry_model("unoffered-vl", offered, prefer_vision=True)
+    assert picked == "qwen3.6-35b-a3b"
+    assert label_analysis_agent.label_retry_model("unoffered-vl", offered[:3], prefer_vision=True) is None

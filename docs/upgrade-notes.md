@@ -102,8 +102,16 @@ These behave differently from the first start:
 
 ## 2. New settings
 
-Backend (`archai/backend/.env`). None was removed or renamed; one default
-changed: `RAG_TOP_K` from 5 to 8. `.env.example` no longer lists
+Backend (`archai/backend/.env`). None was removed or renamed. Defaults
+changed: `RAG_TOP_K` from 5 to 8; and the label-analysis models
+(`LABEL_VISUAL_MODEL` and `SAIA_LABEL_ANALYSIS_MODEL`, `LABEL_VISUAL_FALLBACK_MODEL`)
+from qwen3-vl-30b-a3b-instruct and internvl3.5-30b-a3b, which the provider no
+longer offers, to qwen3.5-397b-a17b and gemma-4-31b-it, which it documents as
+taking images; and the answer check's model (`PALEOGRAPHY_VERIFICATION_MODEL`)
+from qwen3-235b-a22b, also no longer offered, to deepseek-v4.1-flash-1017,
+the fast second model the check already fell back to. A `.env` that names the
+old ones keeps them: label analysis and the check then fall back to an
+offered model, and `/api/health` names the setting to change. `.env.example` no longer lists
 `SAIA_MODEL_PROBE`, which no version read.
 
 | Setting | Default | Change it when |
