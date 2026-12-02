@@ -122,6 +122,10 @@ export interface LabelAnalysisPayload {
   filename?: string | null;
   page_id?: string | null;
   document_id?: string | null;
+  /** The page's transcription, when it has been read: a rubric beside a picture can name it. */
+  page_text?: string | null;
+  /** The reader asked what the region shows: a vision model looks at the crop whatever its label. */
+  describe_visually?: boolean;
 }
 
 export interface LabelAnalysisResult {

@@ -93,6 +93,13 @@ class LabelAnalysisRequest(BaseModel):
     filename: str | None = None
     page_id: str | None = None
     document_id: str | None = None
+    # The page's transcription, when it has been read: a rubric or heading
+    # beside a picture can name what it shows. The agent caps what it uses.
+    page_text: str | None = Field(default=None, max_length=60_000)
+    # The reader asked what the region shows: a vision model looks at the crop
+    # even for a label that would be answered from OCR text or from the layout
+    # (label_analysis_agent._resolve_label_routing).
+    describe_visually: bool = False
 
 
 class LabelAnalysisResponse(BaseModel):

@@ -205,6 +205,17 @@ See [deployment.md, "Behind a reverse proxy"](deployment.md#behind-a-reverse-pro
   shows each cited label with lines on the page as a button that lights them
   up, lists the cited sources under the answer, and keeps them with the
   conversation.
+- `POST /api/chat/label-analysis` takes two more fields, both optional:
+  `page_text`, the page's transcription, which the vision model is given
+  beside the crop so that a rubric or heading can name what a picture shows;
+  and `describe_visually`, set when the reader asked what a region shows, so
+  that a vision model looks at the crop whatever its label (a picture inside
+  an initial is analysed as an illustration, a border or music is looked at
+  rather than answered from the layout or from OCR). The workspace sends both
+  when a question asks about the page's illustration, border, music, diagram
+  or decoration: it finds the regions with the layout model if it has not
+  yet, has up to three of them looked at, and shows each crop with its
+  answer. Such a question used to be answered from the transcription alone.
 - `POST /api/chat/completions` also answers `citations`, beside `sources` and
   in the same events: one entry for each label the answer cites, in the
   order they appear, `{"label": "1"}`, with `lines` (pairs of first and last
