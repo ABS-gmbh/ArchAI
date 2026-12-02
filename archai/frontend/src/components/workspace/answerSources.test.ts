@@ -118,5 +118,7 @@ describe("uncitedNote", () => {
     const note = uncitedNote(retrieval({ status: "no_searchable_run", chunk_hits: 0, chunk_mode: "none", run_scoped: false }), 0);
     assert.match(note ?? "", /shown no text of this page/);
     assert.match(note ?? "", /general knowledge/);
+    // Under "the sources do not contain the answer" it must not call the refusal knowledge.
+    assert.doesNotMatch(note ?? "", /Read this answer as/);
   });
 });
