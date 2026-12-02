@@ -21,6 +21,7 @@ from app.services.model_router import (
     model_kind,
     task_models_not_offered,
 )
+from app.services.answer_authorities import authorities_named, authority_records
 from app.services.citation_lines import citation_lines
 from app.services.chat_presentation import (
     _build_stage_metadata,
@@ -512,6 +513,9 @@ class RetrievedEvidence(str):
     # The text of each run the sources come from (by run id), kept to find the
     # lines an answer's citations point at (:func:`_citations`).
     run_texts: dict[str, str]
+    # The run's names that linking matched to an authority record
+    # (:func:`answer_authorities.authority_records`), for :func:`_authorities`.
+    authorities: list[dict[str, Any]]
 
     def __new__(
         cls,
@@ -519,11 +523,13 @@ class RetrievedEvidence(str):
         retrieval: dict[str, Any],
         sources: list[dict[str, Any]] | None = None,
         run_texts: dict[str, str] | None = None,
+        authorities: list[dict[str, Any]] | None = None,
     ) -> "RetrievedEvidence":
         obj = super().__new__(cls, text)
         obj.retrieval = retrieval
         obj.sources = list(sources or [])
         obj.run_texts = dict(run_texts or {})
+        obj.authorities = list(authorities or [])
         return obj
 
 
@@ -558,6 +564,11 @@ def _citations(answer: str, evidence: str) -> list[dict[str, Any]]:
     if not sources:
         return []
     return citation_lines(answer, sources, getattr(evidence, "run_texts", None) or {})
+
+
+def _authorities(answer: str, evidence: str) -> list[dict[str, Any]]:
+    """The authority records of the page's names that the answer writes; returned with every answer as ``authorities``."""
+    return authorities_named(answer, getattr(evidence, "authorities", None) or [])
 
 
 def _retrieval_status(
@@ -1051,6 +1062,7 @@ def _retrieve_evidence(
     evidence_parts: list[str] = []
     sources: list[dict[str, Any]] = []
     run_texts: dict[str, str] = {}
+    authorities: list[dict[str, Any]] = []
     if hits:
         evidence_parts.append(format_evidence_blocks(hits))
         run_texts = _run_texts(hits)
@@ -1095,6 +1107,7 @@ def _retrieve_evidence(
             from app.db import pipeline_db
 
             mention_links = pipeline_db.list_mention_links_for_run(run_ids[0])
+            authorities = authority_records(mention_links)
             linked_count = sum(
                 1 for row in mention_links if str(row.get("link_status") or "").lower() == "linked"
             )
@@ -1118,7 +1131,7 @@ def _retrieve_evidence(
             len(entity_hits),
         )
 
-    return RetrievedEvidence("\n\n".join(part for part in evidence_parts if part), retrieval, sources, run_texts)
+    return RetrievedEvidence("\n\n".join(part for part in evidence_parts if part), retrieval, sources, run_texts, authorities)
 
 
 def _run_texts(hits: Sequence[dict[str, Any]]) -> dict[str, str]:
@@ -1595,6 +1608,7 @@ def create_chat_completion(
         "retrieval": retrieval,
         "sources": _cited_sources(draft_text, evidence_text),
         "citations": _citations(draft_text, evidence_text),
+        "authorities": _authorities(draft_text, evidence_text),
     }
 
 
@@ -1701,6 +1715,7 @@ def stream_chat_completion(
         # With the answer, so the workspace's [n] buttons come before the verdict.
         "sources": _cited_sources(full_text, evidence_text),
         "citations": _citations(full_text, evidence_text),
+        "authorities": _authorities(full_text, evidence_text),
     }
 
     verification = _run_paleography_verification(
@@ -1761,4 +1776,5 @@ def stream_chat_completion(
         "retrieval": retrieval,
         "sources": _cited_sources(full_text[: len(full_text) - len(appendix)] if appendix else full_text, evidence_text),
         "citations": _citations(full_text[: len(full_text) - len(appendix)] if appendix else full_text, evidence_text),
+        "authorities": _authorities(full_text[: len(full_text) - len(appendix)] if appendix else full_text, evidence_text),
     }

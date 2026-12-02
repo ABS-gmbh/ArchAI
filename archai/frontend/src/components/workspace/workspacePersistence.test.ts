@@ -289,3 +289,38 @@ describe("an answer's sources", () => {
     }
   });
 });
+
+describe("what else stands behind an answer", () => {
+  const authorities = [{ name: "John the Baptist", type: "person", as_written: "iohannes", wikidata_qid: "Q40662" }];
+  const region = { pageId: "p1", label: "Historiated", bbox: [60, 220, 210, 390] as [number, number, number, number], model: "gemma-4-31b-it", withPageText: true, where: "at the top left of the page" };
+  const withBoth = () => {
+    const source = snapshot();
+    source.messages[1] = { ...source.messages[1], authorities, region };
+    return source;
+  };
+
+  it("the names' authority records and a picture answer's region are kept with the message", async () => {
+    const built = serialiseWorkspace(withBoth(), 1);
+    assert.ok(built);
+    const checked = recordFromStorage(stored(built.record));
+    assert.ok(checked.ok, checked.ok ? "" : checked.reason);
+    const restored = await restoreWorkspace(checked.record, built.blobs);
+    assert.deepEqual(restored?.messages[1].authorities, authorities);
+    assert.deepEqual(restored?.messages[1].region, region);
+  });
+
+  it("a record with an id no link can be built from, or a region without its box, is refused", () => {
+    const built = serialiseWorkspace(withBoth(), 1);
+    assert.ok(built);
+    for (const [key, bad] of [
+      ["authorities", [{ name: "X", wikidata_qid: "javascript:alert(1)" }]],
+      ["authorities", "Q40662"],
+      ["region", { ...region, bbox: [60, 220, 210] }],
+      ["region", { ...region, model: "" }],
+    ] as const) {
+      const raw = stored(built.record) as { messages: Record<string, unknown>[] };
+      raw.messages[1][key] = bad;
+      assert.equal(recordFromStorage(raw).ok, false, JSON.stringify(bad));
+    }
+  });
+});

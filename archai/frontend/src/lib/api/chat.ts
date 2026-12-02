@@ -71,12 +71,30 @@ export interface ChatCitation {
   lines?: [number, number][];
 }
 
+/**
+ * A name of the page that linking matched to an authority record and that the
+ * answer writes. The ids are the records' own: a Wikidata Q-number, a VIAF
+ * number, a GeoNames number.
+ */
+export interface ChatAuthority {
+  name: string;
+  /** "person", "place", ... as linking classed the name. */
+  type?: string;
+  /** The page's spelling, when the answer writes that and not the record's name. */
+  as_written?: string;
+  wikidata_qid?: string;
+  viaf_id?: string;
+  geonames_id?: string;
+}
+
 export interface ChatCompletionResult {
   text: string;
   /** What each [n] label of the answer stands for, as the backend sent it; components/workspace/citations.ts parses it. */
   sources?: unknown;
   /** Which lines each citation points at, as the backend sent it; components/workspace/citations.ts parses it. */
   citations?: unknown;
+  /** The authority records of the names the answer writes, as the backend sent them; components/workspace/answerSources.ts parses them. */
+  authorities?: unknown;
   /** The stream closed before its final event: `text` is only the part that arrived. */
   incomplete?: boolean;
   /** How the answer's check ended (chatStream.ts checkOutcome); streamed answers only. */
@@ -202,6 +220,7 @@ export async function createChatCompletion(
     retrieval: state.retrieval as ChatCompletionResult["retrieval"],
     sources: state.sources,
     citations: state.citations,
+    authorities: state.authorities,
     // A stream that ends without "done" was cut off (proxy timeout, dropped
     // connection): what arrived may not be the whole answer.
     incomplete: !state.finished && state.answer === null,

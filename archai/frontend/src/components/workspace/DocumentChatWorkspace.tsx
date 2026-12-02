@@ -22,6 +22,7 @@ import {
 } from "@/lib/api/ocrAgent";
 import { predictSinglePage } from "@/lib/api/predict";
 import {
+  type AnswerRegion,
   type WorkspaceChatMessage,
   type WorkspaceDocument,
   type WorkspaceDocumentMetadata,
@@ -60,6 +61,7 @@ import { BackendStatusBanner } from "./BackendStatusBanner";
 import { answerProper, replyAnnouncement as announcementForReply } from "./chatAnswer";
 import { type ProviderWait, waitFrom, waitShown } from "./providerWait";
 import { useMediaQuery, useStoredChoice } from "./browserState";
+import { parseAuthorities, placeOnPage } from "./answerSources";
 import { parseCitations, parseSources } from "./citations";
 import { chatNotice, type ChatProviderState, defaultChatModel, providerState } from "./chatAvailability";
 import { ChatPanel } from "./ChatPanel";
@@ -258,6 +260,10 @@ export function DocumentChatWorkspace({ initialDocumentId }: DocumentChatWorkspa
   const [citedPreview, setCitedPreview] = useState<string[] | null>(null);
   const [citedPinned, setCitedPinned] = useState<string[] | null>(null);
   const citedLineIds = citedPreview ?? citedPinned ?? NO_LINES;
+  // The region of a picture answer, lit on the page while its entry under the
+  // answer has the pointer or focus, and kept lit by a click on it.
+  const [regionPreview, setRegionPreview] = useState<AnswerRegion | null>(null);
+  const [regionPinned, setRegionPinned] = useState<{ messageId: string; region: AnswerRegion } | null>(null);
   // Which region is shown where the screen has room for one: the page, its text, or a panel.
   // On a phone the page comes first; wider screens start on its text. (The
   // workspace renders in the browser only; `window` is checked for the server.)
@@ -563,6 +569,9 @@ export function DocumentChatWorkspace({ initialDocumentId }: DocumentChatWorkspa
     if (!currentDocument) {
       return;
     }
+    // The answer that kept a region lit is going: nothing would be left to let it go.
+    setRegionPinned(null);
+    setRegionPreview(null);
     setMessagesByDocument((prev) => ({ ...prev, [currentDocument.id]: [] }));
   };
 
@@ -762,6 +771,7 @@ export function DocumentChatWorkspace({ initialDocumentId }: DocumentChatWorkspa
             check: answer.check === "checking" ? "checking" : undefined,
             sources: parseSources(answer.sources),
             citations: parseCitations(answer.citations),
+            authorities: parseAuthorities(answer.authorities),
           });
           if (chatRequestRef.current === request) {
             setSending(false);
@@ -787,6 +797,7 @@ export function DocumentChatWorkspace({ initialDocumentId }: DocumentChatWorkspa
             check: result.check === "not_checked" ? "not_checked" : undefined,
             sources: parseSources(result.sources),
             citations: parseCitations(result.citations),
+            authorities: parseAuthorities(result.authorities),
             verification: result.verification
               ? {
                   assessment: String(result.verification.assessment || ""),
@@ -1138,6 +1149,14 @@ export function DocumentChatWorkspace({ initialDocumentId }: DocumentChatWorkspa
             createdAt: Date.now(),
             imageUrl: `data:image/png;base64,${response.crop_image_b64}`,
             imageAlt: `${labelInWords(label)}${regions.length > 1 ? `, ${index + 1} of ${regions.length}` : ""}, cropped from the page`,
+            region: {
+              pageId: page.id,
+              label,
+              bbox: region.bbox_xyxy,
+              model: response.model_used,
+              where: placeOnPage(region.bbox_xyxy, naturalSizeByPageIdRef.current[page.id]) ?? undefined,
+              withPageText: Boolean(pageText),
+            },
           },
         ]);
       }
@@ -1703,6 +1722,8 @@ export function DocumentChatWorkspace({ initialDocumentId }: DocumentChatWorkspa
   }, []);
 
   const currentPageId = currentPage?.id ?? null;
+  const shownRegion = regionPreview ?? regionPinned?.region ?? null;
+  const citedRegionOnPage = shownRegion && shownRegion.pageId === currentPageId ? shownRegion.bbox : null;
   const currentReadState: ReadState = (() => {
     const stored = currentPageId ? readStateByPageId[currentPageId] : undefined;
     if (stored) {
@@ -2188,6 +2209,17 @@ export function DocumentChatWorkspace({ initialDocumentId }: DocumentChatWorkspa
                     lines={currentTextLines}
                     runId={currentOcrRunId || null}
                     pinnedLineIds={citedPinned}
+                    pageId={currentPageId}
+                    pinnedRegionId={regionPinned?.messageId ?? null}
+                    onPreviewRegion={setRegionPreview}
+                    onPinRegion={(messageId, region) => {
+                      const same = regionPinned?.messageId === messageId;
+                      setRegionPinned(same ? null : { messageId, region });
+                      // On a phone the page is not beside the answer: show it (the Ask tab leads back).
+                      if (!same && !window.matchMedia("(min-width: 768px)").matches) {
+                        setPane("page");
+                      }
+                    }}
                     onPreviewLines={setCitedPreview}
                     onPinLines={(ids) => {
                       const same = citedPinned !== null && citedPinned.join(" ") === ids.join(" ");
@@ -2269,6 +2301,8 @@ export function DocumentChatWorkspace({ initialDocumentId }: DocumentChatWorkspa
                 pageSize={currentPageId ? pageSizeByPageId[currentPageId] ?? null : null}
                 activeLineId={activeLineId}
                 citedLineIds={citedLineIds}
+                citedRegion={citedRegionOnPage}
+                revealRegionKey={regionPinned && regionPinned.region.pageId === currentPageId ? regionPinned.messageId : null}
                 onActiveLine={setActiveLineId}
                 onSelectLine={(id) => {
                   setActiveLineId(id);
