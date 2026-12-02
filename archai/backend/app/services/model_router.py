@@ -32,12 +32,12 @@ def get_task_model_assignments() -> TaskModelAssignments:
     label_visual_model = str(
         settings.label_visual_model
         or settings.saia_label_analysis_model
-        or "qwen3.5-397b-a17b"
-    ).strip() or "qwen3.5-397b-a17b"
-    label_visual_fallback_model = str(
-        settings.label_visual_fallback_model
         or "gemma-4-31b-it"
     ).strip() or "gemma-4-31b-it"
+    label_visual_fallback_model = str(
+        settings.label_visual_fallback_model
+        or "qwen3.5-397b-a17b"
+    ).strip() or "qwen3.5-397b-a17b"
     verifier_model = str(
         settings.paleography_verification_model
         or chat_rag_model

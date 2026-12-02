@@ -1,0 +1,304 @@
+[
+ {
+  "id": "annunciation",
+  "file": "01_annunciation.jpg",
+  "label": "Illustrations",
+  "bbox_xyxy": [
+   81,
+   5,
+   954,
+   1368
+  ],
+  "share_of_image": 0.86,
+  "marked": [
+   "Illustrations",
+   "Main script coloured"
+  ]
+ },
+ {
+  "id": "visitation",
+  "file": "02_visitation.jpg",
+  "label": "Illustrations",
+  "bbox_xyxy": [
+   43,
+   114,
+   960,
+   1346
+  ],
+  "share_of_image": 0.81,
+  "marked": [
+   "Illustrations",
+   "Main script black"
+  ]
+ },
+ {
+  "id": "nativity",
+  "file": "03_nativity.jpg",
+  "label": "Illustrations",
+  "bbox_xyxy": [
+   118,
+   229,
+   960,
+   1275
+  ],
+  "share_of_image": 0.72,
+  "marked": [
+   "Illustrations"
+  ]
+ },
+ {
+  "id": "shepherds",
+  "file": "04_shepherds.jpg",
+  "label": "Illustrations",
+  "bbox_xyxy": [
+   358,
+   112,
+   785,
+   845
+  ],
+  "share_of_image": 0.21,
+  "marked": [
+   "Border",
+   "Column",
+   "Illustrations",
+   "Main script black",
+   "Plain initial- coloured"
+  ]
+ },
+ {
+  "id": "magi",
+  "file": "05_magi.jpg",
+  "label": "Illustrations",
+  "bbox_xyxy": [
+   9,
+   2,
+   923,
+   1276
+  ],
+  "share_of_image": 0.86,
+  "marked": [
+   "Illustrations",
+   "Inhabited"
+  ]
+ },
+ {
+  "id": "presentation",
+  "file": "06_presentation.jpg",
+  "label": "Illustrations",
+  "bbox_xyxy": [
+   107,
+   114,
+   780,
+   1027
+  ],
+  "share_of_image": 0.51,
+  "marked": [
+   "Border",
+   "Column",
+   "Illustrations",
+   "Main script black",
+   "Page Number",
+   "Plain initial- coloured",
+   "Variant script black",
+   "Variant script coloured"
+  ]
+ },
+ {
+  "id": "flight",
+  "file": "07_flight.jpg",
+  "label": "Illustrations",
+  "bbox_xyxy": [
+   287,
+   54,
+   899,
+   1097
+  ],
+  "share_of_image": 0.53,
+  "marked": [
+   "Column",
+   "Embellished",
+   "Gloss",
+   "Illustrations",
+   "Main script black",
+   "Page Number",
+   "Plain initial - Highlighted",
+   "Plain initial- coloured"
+  ]
+ },
+ {
+  "id": "coronation",
+  "file": "08_coronation.jpg",
+  "label": "Illustrations",
+  "bbox_xyxy": [
+   0,
+   82,
+   730,
+   929
+  ],
+  "share_of_image": 0.83,
+  "marked": [
+   "Illustrations",
+   "Main script black",
+   "Variant script coloured"
+  ]
+ },
+ {
+  "id": "crucifixion",
+  "file": "09_crucifixion.jpg",
+  "label": "Illustrations",
+  "bbox_xyxy": [
+   44,
+   36,
+   876,
+   1108
+  ],
+  "share_of_image": 0.61,
+  "marked": [
+   "Column",
+   "Illustrations",
+   "Main script black"
+  ]
+ },
+ {
+  "id": "pentecost",
+  "file": "10_pentecost.jpg",
+  "label": "Illustrations",
+  "bbox_xyxy": [
+   85,
+   117,
+   838,
+   1289
+  ],
+  "share_of_image": 0.66,
+  "marked": [
+   "Illustrations"
+  ]
+ },
+ {
+  "id": "pieta",
+  "file": "11_pieta.jpg",
+  "label": "Illustrations",
+  "bbox_xyxy": [
+   105,
+   285,
+   381,
+   569
+  ],
+  "share_of_image": 0.06,
+  "marked": [
+   "Border",
+   "Column",
+   "Historiated",
+   "Illustrations",
+   "Main script black",
+   "Main script coloured",
+   "Page Number",
+   "Plain initial- coloured"
+  ]
+ },
+ {
+  "id": "last_judgment",
+  "file": "12_last_judgment.jpg",
+  "label": "Illustrations",
+  "bbox_xyxy": [
+   388,
+   289,
+   815,
+   901
+  ],
+  "share_of_image": 0.2,
+  "marked": [
+   "Border",
+   "Illustrations",
+   "Main script black",
+   "Main script coloured",
+   "Plain initial - Black"
+  ]
+ },
+ {
+  "id": "george",
+  "file": "15_george.jpg",
+  "label": "Illustrations",
+  "bbox_xyxy": [
+   0,
+   153,
+   726,
+   1153
+  ],
+  "share_of_image": 0.81,
+  "marked": [
+   "Illustrations",
+   "Main script black"
+  ]
+ },
+ {
+  "id": "christopher",
+  "file": "17_christopher.jpg",
+  "label": "Illustrations",
+  "bbox_xyxy": [
+   39,
+   188,
+   958,
+   1429
+  ],
+  "share_of_image": 0.81,
+  "marked": [
+   "Illustrations"
+  ]
+ },
+ {
+  "id": "michael",
+  "file": "18_michael.jpg",
+  "label": "Illustrations",
+  "bbox_xyxy": [
+   65,
+   1,
+   932,
+   937
+  ],
+  "share_of_image": 0.48,
+  "marked": [
+   "Column",
+   "Embellished",
+   "Illustrations",
+   "Main script black",
+   "Main script coloured",
+   "Plain initial - Black",
+   "Plain initial- coloured"
+  ]
+ },
+ {
+  "id": "john_patmos",
+  "file": "19_john_patmos.jpg",
+  "label": "Illustrations",
+  "bbox_xyxy": [
+   0,
+   276,
+   730,
+   1029
+  ],
+  "share_of_image": 0.73,
+  "marked": [
+   "Illustrations"
+  ]
+ },
+ {
+  "id": "entombment",
+  "file": "22_entombment.jpg",
+  "label": "Illustrations",
+  "bbox_xyxy": [
+   138,
+   109,
+   949,
+   946
+  ],
+  "share_of_image": 0.52,
+  "marked": [
+   "Border",
+   "Illustrations",
+   "Main script black",
+   "Page Number",
+   "Plain initial - Black"
+  ]
+ }
+]

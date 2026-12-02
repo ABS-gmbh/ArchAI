@@ -1,0 +1,24 @@
+{
+ "note": "What each picture shows, from its caption on Wikimedia Commons (manifest.json). An answer counts as naming the subject when it holds one term of every group; every answer that does not is read by hand. The two 'user' items are crops of the user's own folio: their key is from the page's rubrics, read by the assistant.",
+ "items": {
+  "annunciation": [["annunciation", "gabriel"]],
+  "visitation": [["visitation", "elizabeth", "elisabeth"]],
+  "nativity": [["nativity", "birth of christ", "birth of jesus", "adoration of the child", "adoration of the christ", "adoring the"]],
+  "shepherds": [["shepherd"]],
+  "magi": [["magi", "three kings", "wise men"]],
+  "presentation": [["presentation", "purification", "simeon"]],
+  "flight": [["flight into egypt", "flight to egypt"]],
+  "coronation": [["coronation", "crown"], ["virgin", "mary"]],
+  "crucifixion": [["crucifixion", "crucified"]],
+  "pentecost": [["pentecost", "descent of the holy spirit", "holy spirit descend"]],
+  "pieta": [["pieta", "lamentation", "dead christ", "body of christ", "dead body", "deposition"]],
+  "last_judgment": [["last judgment", "last judgement", "judgment", "judgement"]],
+  "george": [["george"]],
+  "christopher": [["christopher"]],
+  "michael": [["michael"]],
+  "john_patmos": [["john"], ["patmos", "evangelist", "revelation", "apocalypse"]],
+  "entombment": [["entombment", "burial of christ", "laid in the tomb", "placed in the tomb", "into the tomb", "in a tomb", "sarcophagus"]],
+  "user_pieta": [["pieta", "lamentation", "dead christ", "body of christ", "dead body"]],
+  "user_john": [["john"]]
+ }
+}

@@ -82,7 +82,7 @@ def test_label_analysis_agent_crops_requested_regions_and_calls_saia() -> None:
     assert fake_client.calls, "Expected SAIA client to receive a request."
 
     sent = fake_client.calls[0]
-    assert sent["model"] == "qwen3.5-397b-a17b"  # the default since 2026-11-25
+    assert sent["model"] == "gemma-4-31b-it"  # the default since 2026-12-02 (eval/vision)
     prompt = sent["messages"][1]["content"][0]["text"]
     assert prompt.startswith("Requested segmentation label: Embellished")
     assert "This is a decorated-initial analysis task." in prompt
@@ -228,7 +228,7 @@ def test_label_analysis_agent_uses_initial_letter_identification_submode() -> No
     assert result.status == "ok"
     assert result.analysis_mode == "visual"
     assert result.text == "A"
-    assert result.model_used == "qwen3.5-397b-a17b"  # the default since 2026-11-25
+    assert result.model_used == "gemma-4-31b-it"  # the default since 2026-12-02 (eval/vision)
     assert result.stage_metadata["stage_name"] == "label_analysis"
     assert result.stage_metadata["mode_used"] == "initial_letter_identification"
     assert result.stage_metadata["region_count_used"] == 1

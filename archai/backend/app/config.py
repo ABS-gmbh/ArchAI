@@ -249,18 +249,19 @@ class Settings(BaseSettings):
     saia_base_url: str = "https://chat-ai.academiccloud.de/v1"
     saia_timeout_seconds: int = 120
     saia_models_cache_ttl_seconds: int = 300
-    # Label analysis reads an image: models the provider documents as taking
-    # images, and that answered an image question through this API
-    # (2026-11-25: qwen3.5-397b-a17b in 1.3 s with thinking off; gemma-4-31b-it
-    # gave the most faithful reading of the test page, more slowly, and is of
-    # another family, which is what a fallback is for). gemma-4-31b-it is also
-    # what label analysis already fell back to when its configured models were
-    # not offered. qwen3-vl-30b-a3b-instruct and internvl3.5-30b-a3b, the
-    # earlier defaults, are no longer offered. Chosen from the provider's
-    # documentation and that one-page probe, not from a measured comparison.
-    saia_label_analysis_model: str = "qwen3.5-397b-a17b"
-    label_visual_model: str = "qwen3.5-397b-a17b"
-    label_visual_fallback_model: str = "gemma-4-31b-it"
+    # Label analysis looks at a region of the page. The models are chosen from
+    # a comparison of the provider's five usable vision models on 19 pictures
+    # cropped from manuscripts, each asked what it depicts through this agent
+    # (2026-12-02, eval/vision/README.md): gemma-4-31b-it named the subject of
+    # 16, left 2 unnamed and named 1 wrongly, in a median 5.5 s;
+    # qwen3.5-397b-a17b 14, 3 and 2 in 5.2 s; qwen3.6-35b-a3b 14, 1 and 4;
+    # qwen3-omni 10, qwen3.8-27b 9. The best is the default and the second
+    # the fallback: it is of another family and makes the fewest wrong
+    # identifications after it. Nineteen pictures, one answer each: a
+    # difference of two pictures is a reason to choose, not a proof.
+    saia_label_analysis_model: str = "gemma-4-31b-it"
+    label_visual_model: str = "gemma-4-31b-it"
+    label_visual_fallback_model: str = "qwen3.5-397b-a17b"
     saia_ocr_model_preferences: str = ""
     saia_ocr_model_prefs: str = ""
     saia_ocr_models: str = ""
