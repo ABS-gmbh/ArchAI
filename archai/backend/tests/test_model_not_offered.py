@@ -173,7 +173,7 @@ def test_the_model_list_marks_each_configured_model_not_offered(provider: type[_
     # (the label models' defaults moved to models the provider offers on 2026-11-25)
     listed = chat_ai.list_available_models()
     assert listed["provider"] == "ok"
-    # The label models' defaults are offered since 2026-11-25 (qwen3.5-397b-a17b, gemma-4-31b-it).
+    # The label models' defaults are offered (gemma-4-31b-it, qwen3.5-397b-a17b).
     assert listed["not_offered"] == {
         "translation_model": "llama-3.3-70b-instruct",
         "verifier_model": "qwen3-235b-a22b",  # set by the fixture: the earlier default, not listed either

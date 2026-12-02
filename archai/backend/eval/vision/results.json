@@ -1,0 +1,47 @@
+{
+ "asked": "What is the illustration depicting?",
+ "date": "2026-12-02",
+ "pictures": 19,
+ "models": {
+  "gemma-4-31b-it": {
+   "right": 16,
+   "unnamed": 2,
+   "wrong": 1,
+   "failed": 0,
+   "median_seconds": 5.5,
+   "longest_seconds": 7.1
+  },
+  "qwen3.5-397b-a17b": {
+   "right": 14,
+   "unnamed": 3,
+   "wrong": 2,
+   "failed": 0,
+   "median_seconds": 5.2,
+   "longest_seconds": 11.5
+  },
+  "qwen3.6-35b-a3b": {
+   "right": 14,
+   "unnamed": 1,
+   "wrong": 4,
+   "failed": 0,
+   "median_seconds": 2.3,
+   "longest_seconds": 4.0
+  },
+  "qwen3-omni-30b-a3b-instruct": {
+   "right": 10,
+   "unnamed": 3,
+   "wrong": 5,
+   "failed": 1,
+   "median_seconds": 2.75,
+   "longest_seconds": 3.9
+  },
+  "qwen3.8-27b": {
+   "right": 9,
+   "unnamed": 1,
+   "wrong": 7,
+   "failed": 2,
+   "median_seconds": 12.0,
+   "longest_seconds": 16.0
+  }
+ }
+}

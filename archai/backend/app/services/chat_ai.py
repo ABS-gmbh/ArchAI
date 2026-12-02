@@ -320,10 +320,13 @@ def list_available_models() -> dict[str, Any]:
                 configured_unoffered.append(preferred)
     else:
         # The list could not be read: the configured names, so the workspace still renders.
-        for preferred in reversed(preferred_models):
-            if preferred and preferred not in seen:
-                unique_models = [preferred, *unique_models]
-                seen.add(preferred)
+        # In the order of the tasks, the chat model first. A model named for
+        # two tasks keeps the place of its first: put in from the last task
+        # backwards, it took the place of its last, and the chat model stopped
+        # leading the list once it was also label analysis's fallback.
+        configured = [model for model in dict.fromkeys(preferred_models) if model and model not in seen]
+        unique_models = [*configured, *unique_models]
+        seen.update(configured)
         for fallback in LEGACY_SAIA_MODEL_FALLBACKS:
             if fallback not in seen:
                 unique_models.append(fallback)
