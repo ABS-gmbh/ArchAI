@@ -224,6 +224,16 @@ See [deployment.md, "Behind a reverse proxy"](deployment.md#behind-a-reverse-pro
   in the label's block. A label can stand for the whole page; a citation
   with `lines` points at the lines the answer used, and the workspace lights
   those. Without `lines` a citation stands for its block, as before.
+- `POST /api/chat/completions` also answers `authorities`, in the same
+  events: one entry for each name of the page that linking matched to an
+  authority record and that the answer itself writes,
+  `{"name": "Charlemagne", "type": "person", "wikidata_qid": "Q3044"}`, with
+  `viaf_id` and `geonames_id` where the record has them, and `as_written`
+  when the answer uses the page's spelling and not the record's name. An id
+  that is not a Q-number or a number is left out. The workspace lists them
+  under the answer with a link to each record. Under an answer about a
+  picture it names the region the vision model looked at and lights it on
+  the page, and under an answer that cites no line of the page it says so.
 - `POST /api/chat/completions` answers `answer`, the answer alone, in the
   response and the stream's `done` event (the stream's `answer` event already
   carries it as `text`). `text` keeps the "[Verification]"

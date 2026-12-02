@@ -1,6 +1,6 @@
 "use client";
 
-import { type DragEvent, type ReactNode, useState } from "react";
+import { type DragEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 
 import type { FullPageLine } from "@/lib/api/ocrAgent";
@@ -24,6 +24,10 @@ export interface PageViewerProps {
   activeLineId: string | null;
   /** The lines an answer's [n] stands for: their boxes are lit like the line in focus, shown even with the boxes off. */
   citedLineIds?: readonly string[];
+  /** The region a picture answer was made from, in the page image's own pixels: lit over the page, whatever else is shown. */
+  citedRegion?: readonly [number, number, number, number] | null;
+  /** Changes when a reader pins a region of this page: the page is scrolled to it. A region only pointed at does not move the page. */
+  revealRegionKey?: string | null;
   onActiveLine: (id: string | null) => void;
   onSelectLine: (id: string) => void;
   onOpenPages: () => void;
@@ -58,6 +62,8 @@ export function PageViewer({
   pageSize,
   activeLineId,
   citedLineIds = [],
+  citedRegion = null,
+  revealRegionKey = null,
   onActiveLine,
   onSelectLine,
   onOpenPages,
@@ -86,6 +92,14 @@ export function PageViewer({
   // The kind of region in focus: pinned by a click, or under the pointer. Both belong to one page.
   const [pinnedKind, setPinnedKind] = useState<{ pageId: string; kind: string } | null>(null);
   const [hoverKind, setHoverKind] = useState<string | null>(null);
+  // A pinned region may lie below the fold of a tall or zoomed page.
+  const citedRegionRef = useRef<SVGRectElement | null>(null);
+  const measuredId = natural?.id ?? null;
+  useEffect(() => {
+    if (revealRegionKey) {
+      citedRegionRef.current?.scrollIntoView({ block: "center", inline: "nearest" });
+    }
+  }, [revealRegionKey, measuredId]);
 
   if (!page) {
     // First run: the well is the place the pages go, so it is the drop target.
@@ -252,11 +266,41 @@ export function PageViewer({
               })}
             </svg>
           ) : null}
+          {measured && citedRegion ? (
+            // In the image's own pixels, like the layout regions; it takes no pointer, so what lies under it stays reachable.
+            <svg
+              aria-hidden="true"
+              viewBox={`0 0 ${measured.width} ${measured.height}`}
+              preserveAspectRatio="none"
+              className="pointer-events-none absolute inset-0 h-full w-full"
+            >
+              <rect
+                ref={citedRegionRef}
+                data-cited-region
+                x={citedRegion[0]}
+                y={citedRegion[1]}
+                width={Math.max(1, citedRegion[2] - citedRegion[0])}
+                height={Math.max(1, citedRegion[3] - citedRegion[1])}
+                fill="var(--aa-brand)"
+                fillOpacity={0.16}
+                stroke="var(--aa-brand)"
+                strokeWidth={2.5}
+                vectorEffect="non-scaling-stroke"
+              />
+            </svg>
+          ) : null}
         </div>
       </div>
 
       {usingRegions ? (
-        <details open className="absolute left-4 top-4 w-56 max-w-[calc(100%-2rem)] rounded-md border border-line bg-sheet text-sm">
+        <details
+          open
+          // The list lies over the page's top left corner, where an initial often is: while an
+          // answer's region is lit it fades, so the region is seen through it.
+          className={`absolute left-4 top-4 w-56 max-w-[calc(100%-2rem)] rounded-md border border-line bg-sheet text-sm transition-opacity ${
+            citedRegion ? "pointer-events-none opacity-20" : ""
+          }`}
+        >
           <summary className="cursor-pointer select-none rounded-md px-3 py-1.5 outline-none focus-visible:ring-2 focus-visible:ring-brand">
             Layout regions <span className="tabular-nums text-ink-muted">{regionShapes.length}</span>
           </summary>

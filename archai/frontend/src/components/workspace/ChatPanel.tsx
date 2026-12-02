@@ -3,11 +3,12 @@
 import { Fragment, type ReactNode, useEffect, useId, useRef } from "react";
 import Image from "next/image";
 
-import type { WorkspaceChatMessage } from "@/lib/workspace/types";
+import type { AnswerRegion, WorkspaceChatMessage } from "@/lib/workspace/types";
 
 import { describeVerification } from "./chatAnswer";
 import { followsTheChange, isAtEnd } from "./conversationScroll";
 import { splitEmphasis } from "./answerMarkup";
+import { type ChatAuthority, authorityInWords, authorityLinks, regionInWords, uncitedNote } from "./answerSources";
 import { type ChatCitation, type ChatSource, citationLineIds, citedSourceList, describeCitation, splitCitations } from "./citations";
 import { ExtractionBadges } from "./ExtractionBadges";
 import { RetrievalBadges } from "./RetrievalBadges";
@@ -45,6 +46,14 @@ interface ChatPanelProps {
   onPreviewLines?: (ids: string[] | null) => void;
   /** A click on a [n]: keep its lines lit (a second click lets them go). */
   onPinLines?: (ids: string[]) => void;
+  /** The page shown: only a region of this page can be lit on it. */
+  pageId?: string | null;
+  /** The answer whose region is kept lit by a click, or null. */
+  pinnedRegionId?: string | null;
+  /** Light up a picture answer's region while its entry has focus or the pointer; null when it loses them. */
+  onPreviewRegion?: (region: AnswerRegion | null) => void;
+  /** A click on a picture answer's region: keep it lit (a second click lets it go). */
+  onPinRegion?: (messageId: string, region: AnswerRegion) => void;
 }
 
 interface CitationProps {
@@ -219,6 +228,110 @@ function SourceList({
   );
 }
 
+/**
+ * The region of the page a picture answer was made from, under it: where it
+ * lies, which model looked at it, and whether the page's text went with it. A
+ * button, since nothing in the answer itself leads to the region.
+ */
+function RegionSource({
+  region,
+  here,
+  pinned,
+  onPreview,
+  onPin,
+}: {
+  region: AnswerRegion;
+  /** The region's page is the one shown. */
+  here: boolean;
+  pinned: boolean;
+  onPreview: (region: AnswerRegion | null) => void;
+  onPin: () => void;
+}) {
+  const words = regionInWords(region);
+  return (
+    <div className="mt-2 border-t border-rule pt-2 text-xs">
+      <p className="text-ink-muted">{here ? "Source on this page" : "Source"}</p>
+      <p className="mt-1">
+        {here ? (
+          <button
+            type="button"
+            aria-pressed={pinned}
+            onFocus={() => onPreview(region)}
+            onBlur={() => onPreview(null)}
+            onMouseEnter={() => onPreview(region)}
+            onMouseLeave={() => onPreview(null)}
+            onClick={onPin}
+            className="rounded-sm px-1 text-left font-medium text-brand outline-none hover:bg-well focus-visible:ring-2 focus-visible:ring-brand aria-pressed:bg-brand-wash"
+          >
+            {words}
+            <span className="sr-only">: show it on the page</span>
+          </button>
+        ) : (
+          <span className="px-1">{words.replace(/ of the page$/, "")}, on another page of this document</span>
+        )}
+        <span className="text-ink-muted">
+          {" "}
+          Looked at by {region.model}, {region.withPageText ? "with the page's transcription sent along" : "without the page's text"}.
+        </span>
+      </p>
+    </div>
+  );
+}
+
+/**
+ * The names the answer writes that were matched to an authority record, each
+ * with the records a reader can open. The list says what the page's names
+ * were matched to, not that the model read the record.
+ */
+function AuthorityList({ authorities }: { authorities: readonly ChatAuthority[] }) {
+  const headingId = useId();
+  if (!authorities.length) {
+    return null;
+  }
+  return (
+    <div className="mt-2 border-t border-rule pt-2 text-xs">
+      <p id={headingId} className="text-ink-muted">
+        Names matched to authority records
+      </p>
+      <ul aria-labelledby={headingId} className="mt-1 space-y-0.5">
+        {authorities.map((authority) => (
+          <li key={`${authority.name}|${authority.wikidata_qid ?? ""}|${authority.viaf_id ?? ""}|${authority.geonames_id ?? ""}`} className="px-1">
+            {authorityInWords(authority)}
+            {authorityLinks(authority).map((link) => (
+              <Fragment key={link.source}>
+                {" · "}
+                <a
+                  href={link.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="rounded-sm font-medium text-brand underline decoration-rule underline-offset-2 outline-none hover:decoration-brand focus-visible:ring-2 focus-visible:ring-brand"
+                >
+                  {link.source} {link.id}
+                  <span className="sr-only"> (opens in a new tab)</span>
+                </a>
+              </Fragment>
+            ))}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** Under an answer that cites no line of the page: what the model was shown, so the answer is not taken for the page's text. */
+function UncitedNote({ message }: { message: WorkspaceChatMessage }) {
+  const note = uncitedNote(message.retrieval, (message.sources ?? []).filter((source) => source.cited).length);
+  if (!note) {
+    return null;
+  }
+  return (
+    <div className="mt-2 border-t border-rule pt-2 text-xs">
+      <p className="text-ink-muted">Sources on this page: none cited</p>
+      <p className="mt-1 px-1">{note}</p>
+    </div>
+  );
+}
+
 const SUGGESTIONS = ["Who is named on this page?", "Summarise this page in two sentences.", "Translate the first five lines."];
 
 const VERDICT_TONE = { ok: "text-positive", warn: "text-warning", error: "text-negative" } as const;
@@ -296,6 +409,10 @@ export function ChatPanel({
   pinnedLineIds = null,
   onPreviewLines = () => {},
   onPinLines = () => {},
+  pageId = null,
+  pinnedRegionId = null,
+  onPreviewRegion = () => {},
+  onPinRegion = () => {},
 }: ChatPanelProps) {
   const endRef = useRef<HTMLDivElement | null>(null);
   const citation: CitationProps = {
@@ -411,6 +528,17 @@ export function ChatPanel({
                     {!mine && !message.failed && message.sources?.length ? (
                       <SourceList sources={message.sources} citations={message.citations ?? []} {...citation} />
                     ) : null}
+                    {!mine && !message.failed && message.region ? (
+                      <RegionSource
+                        region={message.region}
+                        here={message.region.pageId === pageId}
+                        pinned={pinnedRegionId === message.id}
+                        onPreview={onPreviewRegion}
+                        onPin={() => onPinRegion(message.id, message.region as AnswerRegion)}
+                      />
+                    ) : null}
+                    {!mine && !message.failed ? <UncitedNote message={message} /> : null}
+                    {!mine && !message.failed && message.authorities?.length ? <AuthorityList authorities={message.authorities} /> : null}
                     {!mine && message.retrieval ? <RetrievalBadges retrieval={message.retrieval} /> : null}
                     {!mine ? <VerificationNote message={message} /> : null}
                   </div>

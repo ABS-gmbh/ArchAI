@@ -18,6 +18,7 @@ import type { LabelRegionPayload } from "@/lib/api/chat";
 import type { FullPageLine, LinkingReport, RunSnapshot } from "@/lib/api/ocrAgent";
 import type { WorkspaceChatMessage, WorkspaceDocument, WorkspaceDocumentMetadata, WorkspacePage } from "@/lib/workspace/types";
 
+import { isAnswerRegion, isAuthorityList } from "./answerSources";
 import { isCitationList, isSourceList } from "./citations";
 import type { ExtractionBadge } from "./workspaceExtraction";
 
@@ -321,6 +322,8 @@ function isMessage(value: unknown): boolean {
         (value.verification.self_check === undefined || typeof value.verification.self_check === "boolean"))) &&
     (value.sources === undefined || isSourceList(value.sources)) &&
     (value.citations === undefined || isCitationList(value.citations)) &&
+    (value.authorities === undefined || isAuthorityList(value.authorities)) &&
+    (value.region === undefined || isAnswerRegion(value.region)) &&
     (value.extractionBadges === undefined || (Array.isArray(value.extractionBadges) && value.extractionBadges.every(isBadge)))
   );
 }
