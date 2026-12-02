@@ -375,6 +375,18 @@ export function ChatPanel({
                       mine ? "rounded-2xl rounded-br-md bg-well px-4 py-2.5" : message.failed ? "rounded-xl border border-negative/40 px-3 py-2" : ""
                     }`}
                   >
+                    {/* The region the answer is about, cropped from the page: first, at a size
+                        that leaves the answer on screen, never stretched past its own pixels. */}
+                    {message.imageUrl ? (
+                      <Image
+                        src={message.imageUrl}
+                        alt={message.imageAlt || "Image from the page"}
+                        width={1200}
+                        height={1200}
+                        unoptimized
+                        className="mb-3 h-auto max-h-72 w-auto max-w-full rounded-lg border border-line object-contain"
+                      />
+                    ) : null}
                     {message.content ? (
                       <p
                         className={`whitespace-pre-wrap break-words ${
@@ -401,16 +413,6 @@ export function ChatPanel({
                     ) : null}
                     {!mine && message.retrieval ? <RetrievalBadges retrieval={message.retrieval} /> : null}
                     {!mine ? <VerificationNote message={message} /> : null}
-                    {message.imageUrl ? (
-                      <Image
-                        src={message.imageUrl}
-                        alt={message.imageAlt || "Image from the page"}
-                        width={1200}
-                        height={1200}
-                        unoptimized
-                        className="mt-2 h-auto w-full rounded-md border border-line"
-                      />
-                    ) : null}
                   </div>
                 </li>
               );

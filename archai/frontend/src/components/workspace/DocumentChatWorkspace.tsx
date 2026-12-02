@@ -66,6 +66,7 @@ import { ChatPanel } from "./ChatPanel";
 import { DocumentPanel } from "./DocumentPanel";
 import { EntitiesPanel, type LinkingState } from "./EntitiesPanel";
 import { labelWarningsInWords } from "./labelWarnings";
+import { labelInWords, labelsFound, regionsForTopic, type VisualTopic, visualTopicInPrompt } from "./visualQuestions";
 import { groupMentions, splitMentions } from "./linkReason";
 import { MetadataDialog } from "./MetadataDialog";
 import { PageViewer } from "./PageViewer";
@@ -868,6 +869,17 @@ export function DocumentChatWorkspace({ initialDocumentId }: DocumentChatWorkspa
       ...SEGMENTATION_LABEL_VOCAB,
     ]);
 
+    // What the page shows (its illustration, border, music) is not in its
+    // transcription: the region the layout model found is cropped, looked at
+    // by a vision model and shown with the answer. "Crop ..." and "segment
+    // ..." stay what they are.
+    const visualTopic = intent === "crop" || intent === "segment" ? null : visualTopicInPrompt(text);
+    if (visualTopic) {
+      appendMessages(documentId, [userMessage]);
+      await handleVisualQuestionInChat(text, visualTopic);
+      return;
+    }
+
     if (!intent && matchedLabel && isLabelAnalysisPrompt(text)) {
       appendMessages(documentId, [userMessage]);
       await handleLabelAnalysisInChat(text);
@@ -1016,6 +1028,7 @@ export function DocumentChatWorkspace({ initialDocumentId }: DocumentChatWorkspa
         filename: currentPage.name,
         page_id: currentPage.id,
         document_id: currentDocumentId,
+        page_text: currentExtractedText || null,
       });
       appendMessages(currentDocumentId, [
         {
@@ -1041,6 +1054,107 @@ export function DocumentChatWorkspace({ initialDocumentId }: DocumentChatWorkspa
       const message = err instanceof Error ? err.message : "Label analysis request failed.";
       setError(message);
       setLabelStatus(`Label analysis failed: ${message}`);
+      noteProviderLimit(err);
+    } finally {
+      setSending(false);
+      setAssistantLoadingLabel("Thinking");
+    }
+  };
+
+  // A question about what the page shows: each region found for it is cropped,
+  // looked at by a vision model with the page's text beside it, and shown
+  // with its answer. At most three regions: each is a request to the provider.
+  const handleVisualQuestionInChat = async (userText: string, topic: VisualTopic) => {
+    if (!currentPage || !currentDocument) {
+      return;
+    }
+    const documentId = currentDocument.id;
+    const page = currentPage;
+    const statusMessageId = makeId("msg-status-visual");
+    appendMessages(documentId, [
+      { id: statusMessageId, role: "assistant", content: `Looking for the ${topic.noun} on the page…`, createdAt: Date.now() },
+    ]);
+    const setStatus = (content: string) => {
+      setMessagesByDocument((prev) => {
+        const list = [...(prev[documentId] ?? [])];
+        const index = list.findIndex((msg) => msg.id === statusMessageId);
+        if (index === -1) {
+          return prev;
+        }
+        list[index] = { ...list[index], content };
+        return { ...prev, [documentId]: list };
+      });
+    };
+
+    setError(null);
+    setSending(true);
+    setAssistantLoadingLabel("Looking at the page");
+    try {
+      let labelsByName = currentSegmentationLabels;
+      if (!labelsByName) {
+        setStatus("Finding the regions of the page first…");
+        labelsByName = (await runSegmentationForCurrentPage())?.labelsByName ?? null;
+      }
+      if (!labelsByName) {
+        setStatus(`The regions of the page could not be found, so the ${topic.noun} could not be looked at.`);
+        return;
+      }
+
+      const { regions, found } = regionsForTopic(topic, labelsByName);
+      if (!regions.length) {
+        const marked = labelsFound(labelsByName);
+        setStatus(
+          `No ${topic.noun} was found on this page: the layout model marked ${marked || "nothing"}. Questions about the page's text can still be asked.`,
+        );
+        return;
+      }
+
+      const pageText = currentExtractedText;
+      const models = new Set<string>();
+      const notes = new Set<string>();
+      for (const [index, { label, region }] of regions.entries()) {
+        setStatus(`Looking at ${labelInWords(label)}${regions.length > 1 ? ` (${index + 1} of ${regions.length})` : ""}…`);
+        const response = await analyzeSegmentLabel({
+          question: userText,
+          label_name: label,
+          image_b64: toBase64(page.dataUrl),
+          regions: [region],
+          filename: page.name,
+          page_id: page.id,
+          document_id: documentId,
+          page_text: pageText || null,
+          describe_visually: true,
+        });
+        models.add(response.model_used);
+        const words = labelWarningsInWords(response.warnings ?? []);
+        if (words) {
+          notes.add(words);
+        }
+        appendMessages(documentId, [
+          {
+            id: makeId("msg-assistant-visual"),
+            role: "assistant",
+            content: response.text,
+            createdAt: Date.now(),
+            imageUrl: `data:image/png;base64,${response.crop_image_b64}`,
+            imageAlt: `${labelInWords(label)}${regions.length > 1 ? `, ${index + 1} of ${regions.length}` : ""}, cropped from the page`,
+          },
+        ]);
+      }
+      const kinds = [...new Set(regions.map(({ label }) => labelInWords(label)))].join(" and ");
+      setStatus(
+        [
+          regions.length === 1 ? `Looked at ${kinds} the layout model found on the page` : `Looked at ${regions.length} regions the layout model found on the page (${kinds})`,
+          found > regions.length ? `, the ${regions.length} largest of ${found}` : "",
+          `, with ${[...models].join(" and ")}.`,
+          pageText ? " The page's transcription was sent along." : " The page has not been read, so its text could not help to identify what is shown.",
+          notes.size ? ` ${[...notes].join(" ")}` : "",
+        ].join(""),
+      );
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : "The region could not be looked at.";
+      setError(message);
+      setStatus(`The ${topic.noun} could not be looked at: ${message}`);
       noteProviderLimit(err);
     } finally {
       setSending(false);
