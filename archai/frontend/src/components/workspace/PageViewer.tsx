@@ -159,6 +159,10 @@ export function PageViewer({
       >
         <div className="relative mx-auto" style={{ width: `${zoom * 100}%` }}>
           <Image
+            // One element per page: next/image reports a load once per element and
+            // address, so a page whose image is byte for byte another's (a file
+            // opened twice) was never measured, and nothing was drawn over it.
+            key={page.id}
             src={page.dataUrl}
             alt={page.name}
             width={measured?.width ?? 1200}
