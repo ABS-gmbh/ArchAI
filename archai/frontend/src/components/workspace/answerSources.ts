@@ -154,7 +154,9 @@ export function regionInWords(region: Pick<AnswerRegion, "label" | "where">): st
  * The sentence under an answer that cites no line of the page, or null when
  * one is not called for: the answer has its sources, or no search was meant
  * to run (a translation). It says what the model was shown, never more: an
- * uncited answer about a read page may still rest on the transcription.
+ * uncited answer about a read page may still rest on the transcription. Each
+ * sentence has to read true under a refusal ("the sources do not contain the
+ * answer") as well as under an answer from the model's own knowledge.
  */
 export function uncitedNote(retrieval: ChatRetrievalStatus | null | undefined, citedCount: number): string | null {
   if (!retrieval || retrieval.status === "not_used" || citedCount > 0) {
@@ -163,5 +165,5 @@ export function uncitedNote(retrieval: ChatRetrievalStatus | null | undefined, c
   if ((retrieval.chunk_hits ?? 0) > 0 || retrieval.transcript_in_context) {
     return "This answer cites no line of the page, so nothing in it can be traced to one. It may rest on the transcription the model was shown, or on the model's general knowledge.";
   }
-  return "The model was shown no text of this page. Read this answer as the model's general knowledge, not as what the page says.";
+  return "The model was shown no text of this page, so nothing in this answer comes from the page. Anything it states is the model's general knowledge.";
 }
