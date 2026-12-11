@@ -90,6 +90,35 @@ class Settings(BaseSettings):
             raise ValueError(f"API_TOKEN must be at least 24 characters, got {len(value)}")
         return value
 
+    # A daily allowance per visitor of a site open without a login
+    # (app/daily_allowance.py). 0, the default, is off. DAILY_ALLOWANCE is what
+    # one browser may spend a day (a question 2, a picture region 1, a page
+    # read 1); DAILY_ALLOWANCE_PER_ADDRESS, when set, is the ceiling for one
+    # address whatever cookies its requests carry; DAILY_ALLOWANCE_CONTACT is
+    # named in the refusal as whom to write to for more.
+    daily_allowance: int = 0
+    daily_allowance_per_address: int = 0
+    daily_allowance_contact: str = ""
+    # The cookie is sent over HTTPS only. Set false only for a site served over
+    # plain HTTP, where a browser would otherwise drop it and every visitor of
+    # an address would share one allowance.
+    daily_allowance_cookie_secure: bool = True
+
+    @field_validator("daily_allowance", "daily_allowance_per_address")
+    @classmethod
+    def _non_negative_allowance(cls, value: int, info: ValidationInfo) -> int:
+        if value < 0:
+            raise ValueError(f"{(info.field_name or '').upper()} must be 0 (off) or a number of units, got {value}")
+        return value
+
+    @field_validator("daily_allowance_contact")
+    @classmethod
+    def _one_line_contact(cls, value: str) -> str:
+        contact = str(value or "").strip()
+        if len(contact) > 200 or any(ord(char) < 32 for char in contact):
+            raise ValueError("DAILY_ALLOWANCE_CONTACT must be one line of at most 200 characters")
+        return contact
+
     # Retention of pipeline runs (app/services/run_retention.py). 0 disables the
     # scheduled sweep, and is the default: nothing is deleted unless an operator
     # sets a window. scripts/prune_runs.py previews a window without deleting.
