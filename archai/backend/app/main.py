@@ -8,6 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.auth import ApiTokenGate, require_api_token
 from app.body_limit import RequestBodyLimit, upload_paths
+from app.daily_allowance import DailyAllowanceGate
 from app.error_handlers import UnhandledErrors, install_error_handlers
 from app.security_headers import SecurityHeaders
 from app.config import JWT_SECRET_MIN_LENGTH, api_docs_enabled, settings
@@ -150,6 +151,10 @@ app.add_middleware(
     RequestBodyLimit,
     upload_paths=upload_paths((API_PREFIX, router) for router in OPEN_ROUTERS + PROTECTED_ROUTERS),
 )
+# Inside the token gate, outside the body limit: a visitor past the day's
+# allowance is answered 429 before any of the body is received; off unless
+# DAILY_ALLOWANCE is set (app/daily_allowance.py).
+app.add_middleware(DailyAllowanceGate)
 # Outside the body limit and inside CORS: a request without the API token is
 # answered 401 before any of its body is received (app/auth.py).
 app.add_middleware(ApiTokenGate)

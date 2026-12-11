@@ -136,6 +136,10 @@ offered model, and `/api/health` names the setting to change. `.env.example` no 
 | `ANALYTICS_LOGIN_MAX_FAILURES` | `5` | many people share one address |
 | `ANALYTICS_LOGIN_MAX_FAILURES_PER_USERNAME` | `10` | rarely |
 | `ANALYTICS_LOGIN_WINDOW_SECONDS` | `900` | rarely |
+| `DAILY_ALLOWANCE` | `0` | the site is open without a login: what one browser may spend a day (a question 2, a picture region 1, a page read 1), then 429 ([deployment.md](deployment.md#open-to-more-than-one-group-of-readers)) |
+| `DAILY_ALLOWANCE_PER_ADDRESS` | `0` | with `DAILY_ALLOWANCE`: a ceiling for one address, whatever cookies are sent |
+| `DAILY_ALLOWANCE_CONTACT` | `""` | with `DAILY_ALLOWANCE`: whom the refusal says to write to for more |
+| `DAILY_ALLOWANCE_COOKIE_SECURE` | `True` | the site is served over plain HTTP (then `false`) |
 | `RUN_RETENTION_DAYS` | `0` | old runs should be deleted (preview with `scripts/prune_runs.py`) |
 | `RUN_RETENTION_MAX_PER_SWEEP` | `50` | rarely |
 | `OCR_RUN_RESERVATION_TTL_SECONDS` | `600` | rarely |
@@ -170,6 +174,12 @@ See [deployment.md, "Behind a reverse proxy"](deployment.md#behind-a-reverse-pro
 - `POST /api/predict/batch` answers 429, with `Retry-After`, while
   `MAX_ACTIVE_BATCHES` batches are queued or running; it used to queue every
   batch without bound.
+- With `DAILY_ALLOWANCE` set, the routes that ask a question, look at a
+  picture region or read a page answer 429 with `"code": "daily_limit"`,
+  `resets_in_seconds` and `Retry-After` once a visitor has spent the day's
+  units, and every `/api` answer to a request without the `archai_visitor`
+  cookie sets one. A script that keeps no cookies shares one allowance with
+  every other such client at its address.
 - `GET /api/health` answers `limits` (`json_bytes`, `decode_pixels`) and a
   `search_index` check besides the others.
 - `GET /api/evidence/spans/{page_id}` and `GET /api/ocr/trace/{run_id}/tables`

@@ -336,6 +336,41 @@ the public, close them:
   total), and cap the request body at `MAX_JSON_MEGABYTES`. A refused request
   should answer 429 with `Retry-After` and a JSON body `{"detail": "…"}`,
   which the workspace shows with the wait.
+- **How much one visitor may use in a day.** The limits above are per
+  minute; over a day one visitor can still spend what the provider allows
+  the whole site. Set `DAILY_ALLOWANCE` to the units one browser may spend
+  between 00:00 UTC and the next: a question spends 2 (the answer and its
+  check), a picture region 1, a page read 1; a request that fails gets its
+  units back, and layout detection spends nothing. Past the allowance the
+  backend answers 429 before it receives the request's body, with
+  `Retry-After`, `"code": "daily_limit"` and a sentence the workspace shows
+  as it is; with `DAILY_ALLOWANCE_CONTACT` set, the sentence ends "For
+  further access, contact …".
+
+  A browser is told apart by a cookie (`archai_visitor`: a random id,
+  HttpOnly, gone at 00:00 UTC with the counts, so it links nothing from one
+  day to the next). A server cannot see more: a network card's address
+  (MAC) never leaves the visitor's own network, and people behind one router
+  share one IP address. Clearing the cookie gives a browser a new allowance,
+  so two things bound it. Requests that carry no cookie share one allowance
+  per address. And `DAILY_ALLOWANCE_PER_ADDRESS` is a ceiling for everything
+  spent from one address (an IPv6 address counts as its /64): set it to the
+  allowance times the people expected behind one address, and keep it under
+  what the provider allows the site in a day. With `DAILY_ALLOWANCE=36` and
+  `DAILY_ALLOWANCE_PER_ADDRESS=720`, twenty people in one room can each
+  read ten pages and ask thirteen questions, and all of them together stay
+  under a provider cap of 800 requests.
+
+  For this the backend must see the visitor's address: one reverse proxy
+  that appends it, and `TRUSTED_PROXY_HOPS` on the frontend
+  ([Behind a reverse proxy](#behind-a-reverse-proxy)); without it every
+  visitor counts as one address. The cookie is marked `Secure`; on a site
+  served over plain HTTP set `DAILY_ALLOWANCE_COOKIE_SECURE=false`, or
+  browsers drop it and every visitor of an address shares one allowance.
+  Counts are kept in memory, by the one worker: a restart starts the day
+  again, and nothing about a visitor is written to disk or to the log. The
+  cookie is set only while `DAILY_ALLOWANCE` is on; say so in the site's
+  privacy notice.
 
 ### Checking a deployment
 
